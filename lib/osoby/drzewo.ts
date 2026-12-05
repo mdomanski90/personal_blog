@@ -263,7 +263,9 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
             laczniki.push({ x1: l.x + KW, x2: p.x, y: ySrodka(r), m, rok: rokSlubu(f) })
         }
     }
-    lacznikiJedn(osobyLinii[0].j, id, rM)
+    // łatka 05.12: jednostka osoby, nie osobyLinii[0] – przy „z rodzinami” lista jest posortowana po x i pierwsza bywa
+    // jednostką brata/siostry (z tym samym małżonkiem karta osoby tam nie istnieje → błąd; łączniki rodzeństwa są wyżej)
+    lacznikiJedn(jGl, id, rM)
     for (let d = 1; d <= naprzod && osobyLinii.length; d++) {
         const r = rM + d
         const grupy: { g: Grupa; od: { sx: number; sy: number }; f: string; dzieci: { k: KartaU; j: Jedn }[] }[] = []

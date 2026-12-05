@@ -118,3 +118,15 @@ test('dwoje małżonków krewnego bocznego: osoba pośrodku (kreska nie biegnie 
     const [a, b] = [x('stryjenka'), x('stryjenka2')].sort((p, q) => p - q)
     assert.ok(a < x('stryj') && x('stryj') < b, 'stryj między żonami')
 })
+
+// Łatka 05.12 (błąd z VPS: „Cannot read properties of undefined (reading 'x')” na /osoby/drzewo): w trybie „z rodzinami”
+// łączniki par w rzędzie osoby liczone były dla skrajnie lewej jednostki rodzeństwa zamiast jednostki osoby – gdy
+// starszy brat miał tę samą żonę (np. wdowa wychodzi za brata zmarłego męża), karta osoby nie istniała w tej jednostce.
+test('z rodzinami: brat po lewej z tą samą żoną co osoba – drzewo się rysuje, łącznik przy osobie', () => {
+    const o = [os('ojciec', 'A', 'M', '1830'), os('matka', 'B', 'K', '1835'), os('brat', 'A', 'M', '1860'), os('ja', 'A', 'M', '1865'), os('zona', 'E', 'K', '1866'), os('syn', 'A', 'M', '1890')]
+    const f = [rodz('f1', 'ojciec', 'matka', ['brat', 'ja']), rodz('f2', 'brat', 'zona', []), rodz('f3', 'ja', 'zona', ['syn'])]
+    const drzewo: Drzewo = { osoby: new Map(o.map((x) => [x.id, x])), rodziny: new Map(f.map((x) => [x.id, x])), zrodla: new Map() }
+    const s: StanOsob = { drzewo, relacje: indeksRelacji(drzewo), lata: new Map(), zyje: () => false, widocznosc: () => 'publiczne' }
+    const h = drzewoHtml(s, 'ja', { ...op, boczni: true }, 'publiczne')
+    for (const id of ['brat', 'ja', 'zona', 'syn']) assert.ok(karty(h).includes(id), id)
+})
