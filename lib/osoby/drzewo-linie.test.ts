@@ -55,3 +55,37 @@ test('kolory: jedyna rodzina w odstępie szara, sąsiadki różne, także przez 
     assert.notEqual(k.get('d'), k.get('b'))
     assert.ok([...k.values()].every((x) => x >= 0 && x <= 7))
 })
+
+// zgłoszenie właściciela 25.12 (zrzut): dziura w narożniku klamry rodzeństwa – pozioma kreska nie dochodziła do pionu
+/** ile osobnych kawałków ma linia; przerwa na przecięciu (10, przy dwóch pionach obok siebie do 22) nie dzieli jej na dwa */
+function kawalki(d: string): number {
+    const czesci = [...d.matchAll(/M([^M]*)/g)].map((m) => {
+        const odc: [number, number, number, number][] = []
+        const [p, ...reszta] = [...`M${m[1]}`.matchAll(/([MHVQ])([^MHVQ]*)/g)].map((q) => [q[1], q[2].trim().split(/[ ,]+/).map(Number)] as const)
+        let [x, y] = p[1]
+        const konce = [[x, y]]
+        for (const [k, n] of reszta) { const [x2, y2] = k === 'H' ? [n[0], y] : k === 'V' ? [x, n[0]] : [n[2], n[3]]; odc.push([x, y, x2, y2]); x = x2; y = y2 }
+        konce.push([x, y])
+        return { odc, konce }
+    })
+    const na = ([x, y]: number[], [a, b, c, e]: number[]) => (b === e ? Math.abs(y - b) < 0.2 && x >= Math.min(a, c) - 0.2 && x <= Math.max(a, c) + 0.2 : a === c && Math.abs(x - a) < 0.2 && y >= Math.min(b, e) - 0.2 && y <= Math.max(b, e) + 0.2)
+        || Math.hypot(x - a, y - b) < 0.2 || Math.hypot(x - c, y - e) < 0.2
+    const grupa = czesci.map((_, i) => i)
+    const lacz = (i: number, j: number) => { const z1 = grupa[i], z2 = grupa[j]; grupa.forEach((g, k) => { if (g === z1) grupa[k] = z2 }) }
+    for (let i = 0; i < czesci.length; i++) for (let j = 0; j < czesci.length; j++) if (i !== j) {
+        const styka = czesci[i].konce.some((k) => czesci[j].odc.some((o) => na(k, o)))
+        const mostek = czesci[i].konce.some((k) => czesci[j].konce.some((q) => k[1] === q[1] && Math.abs(k[0] - q[0]) <= 22))
+        if (styka || mostek) lacz(i, j)
+    }
+    return new Set(grupa).size
+}
+test('linia rodziny jest w jednym kawałku: klamra rodzeństwa, dziecko pod samą parą, każdy układ losowy', () => {
+    for (const q of [z('klamra', 100, [100, 300, 500], false), z('klamra', 500, [100, 500], false), z('skraj', 100, [100, 300]), z('skraj', 300, [100, 300]), z('środek', 200, [100, 200, 300]), z('sam', 100, [300])]) {
+        const { zejscia: [u] } = ulozTory([q])
+        assert.equal(kawalki(O([u], u)), 1, `${q.f} ${q.sx} ${q.dzieci}: ${O([u], u)}`)
+    }
+    for (let k = 1; k <= 40; k++) {
+        const { zejscia } = ulozTory(losowe(3 + (k % 9), k).map((q, i) => ({ ...q, pien: i % 4 !== 0 || q.dzieci.length < 2 })))
+        for (const u of zejscia) assert.equal(kawalki(O(zejscia, u)), 1, `ziarno ${k}, ${u.f}: ${O(zejscia, u)}`)
+    }
+})

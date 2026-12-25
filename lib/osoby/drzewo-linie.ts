@@ -90,22 +90,20 @@ export function sciezka(z: UlozoneZejscie, o: { x: (x: number) => number; gora: 
     const X = (x: number) => l(o.x(x))
     if (z.prosta) return z.pien ? `M${X(z.sx)} ${l(o.gora)}V${l(o.dol)}` : ''
     const y = o.tor(z.tor), R = Math.min(LUK, (z.b - z.a) / 2), c: string[] = []
-    if (z.pien) {
-        c.push(z.sx === z.a ? `M${X(z.sx)} ${l(o.gora)}V${l(y - R)}Q${X(z.sx)} ${l(y)} ${X(z.sx + R)} ${l(y)}`
-            : z.sx === z.b ? `M${X(z.sx)} ${l(o.gora)}V${l(y - R)}Q${X(z.sx)} ${l(y)} ${X(z.sx - R)} ${l(y)}` : `M${X(z.sx)} ${l(o.gora)}V${l(y)}`)
-    }
-    for (const w of new Set(z.wejscia)) {
-        c.push(w === z.a && w !== z.sx ? `M${X(w + R)} ${l(y)}Q${X(w)} ${l(y)} ${X(w)} ${l(y + R)}V${l(o.dol)}`
-            : w === z.b && w !== z.sx ? `M${X(w - R)} ${l(y)}Q${X(w)} ${l(y)} ${X(w)} ${l(y + R)}V${l(o.dol)}` : `M${X(w)} ${l(y)}V${l(o.dol)}`)
-    }
+    // róg zaokrąglony tylko tam, gdzie z końca szyny wychodzi jeden pion; gdy pion pary schodzi prosto do dziecka – zwykłe rozgałęzienie
+    const rog = (x: number) => (x === z.a || x === z.b) && !(z.pien && x === z.sx && z.wejscia.includes(x))
+    const wBok = (x: number) => (x === z.a ? x + R : x - R)
+    if (z.pien) c.push(rog(z.sx) ? `M${X(z.sx)} ${l(o.gora)}V${l(y - R)}Q${X(z.sx)} ${l(y)} ${X(wBok(z.sx))} ${l(y)}` : `M${X(z.sx)} ${l(o.gora)}V${l(y)}`)
+    for (const w of new Set(z.wejscia)) c.push(rog(w) ? `M${X(wBok(w))} ${l(y)}Q${X(w)} ${l(y)} ${X(w)} ${l(y + R)}V${l(o.dol)}` : `M${X(w)} ${l(y)}V${l(o.dol)}`)
     // miejsca, w których pion innej rodziny przechodzi przez szynę
     const pionyObce = o.obce.flatMap((q) => q.prosta ? [q.sx] : [...(q.pien && q.tor > z.tor ? [q.sx] : []), ...(q.tor < z.tor ? q.wejscia : [])])
     const ciecia = [...new Set(pionyObce)].filter((x) => x > z.a && x < z.b).sort((p, q) => p - q)
-    let od = z.a + R
+    let od = rog(z.a) ? z.a + R : z.a
+    const koniec = rog(z.b) ? z.b - R : z.b
     for (const x of ciecia) {
         if (x - PRZERWA > od) c.push(`M${X(od)} ${l(y)}H${X(x - PRZERWA)}`)
         od = Math.max(od, x + PRZERWA)
     }
-    if (z.b - R > od) c.push(`M${X(od)} ${l(y)}H${X(z.b - R)}`)
+    if (koniec > od) c.push(`M${X(od)} ${l(y)}H${X(koniec)}`)
     return c.join('')
 }

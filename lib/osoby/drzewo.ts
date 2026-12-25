@@ -66,6 +66,8 @@ const KW = 124, KH = 60, MALZ = 22, RODZ = 12, GRUPA = 28, WIERSZ = 100, GORA = 
 /** DRZ-12: wolne rzędy nad przodkami na rozwinięcia „↑” (puste rzędy są potem obcinane) */
 const ZAPAS = 6
 const LEWA = 164, PRAWA = 16
+/** klamra rodzeństwa bez pokazanych rodziców wchodzi w kartę obok plakietki „↑ 3 pok.”, nie pod nią */
+const OBOK_PLAKIETKI = 36
 const POKOLENIA: [string, string, string] = ['pokolenie', 'pokolenia', 'pokoleń']
 
 interface KartaU { id: string | null; glowna?: boolean; x: number; r: number; /** małżonek tej osoby z drzewa (dla czytnika: „żona: …”) */ partner?: string; /** drugi z pary rodziców w rzędzie przodków – tylko dla strzałek (VIEW-06) */ para?: string }
@@ -397,7 +399,7 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
     // linie (25.12): każda rodzina ma swój tor i kolor, rzędy rozsuwają się, gdy torów jest więcej – lib/osoby/drzewo-linie.ts
     const odstepy = new Map<number, ReturnType<typeof ulozTory>>()
     for (const r of [...new Set(zejscia.map((q) => q.r))].sort((p, q) => p - q)) {
-        odstepy.set(r, ulozTory(zejscia.filter((q) => q.r === r).map((q) => ({ f: q.f, r, sx: q.sx, pien: !q.klamra, dzieci: [...new Set(q.dzieci)] }))))
+        odstepy.set(r, ulozTory(zejscia.filter((q) => q.r === r).map((q) => ({ f: q.f, r, sx: q.sx, pien: !q.klamra, dzieci: [...new Set(q.dzieci)].map((x) => (q.klamra ? x - OBOK_PLAKIETKI : x)) }))))
     }
     const torow = (r: number) => odstepy.get(r)?.torow ?? 0
     const PIERWSZY_TOR = WIERSZ - 8

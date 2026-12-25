@@ -638,6 +638,7 @@ body {
 .drzewo .dr-wiersz { position: absolute; left: 0; right: 0; height: 100px; box-sizing: border-box; border-bottom: 1px solid var(--linia-podzialu); background: #fdfcf9; }
 .drzewo .dr-wiersz:nth-child(odd) { background: #faf8f3; }
 .drzewo .dr-wiersz.dr-ostatni { border-bottom: 0; }
+.drzewo .dr-wiersz.dr-ostatni .dr-pokol { border-bottom: 0; height: 100%; }
 /* etykieta pokolenia stoi w miejscu przy przewijaniu w bok (jak pierwsza kolumna tabeli) */
 /* łatka po PK (odbiór 18.11): kolumna nazw pokoleń o stałej szerokości na ekranie – wymiary dzielone przez --dr-skala
    (plansza ma zoom = A± × --dr-skala); zwinięta (.dr-pokolenia-waskie, DrzewaLinie) pokazuje skrót ↑2 / • / ↓1 */
