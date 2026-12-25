@@ -1,6 +1,6 @@
 import { brakDostepu } from '@/lib/plany/dane'
-import { osobaDostepna } from '@/lib/konta/zyjacy'
-import { stanOsob, zapiszRodzine } from '@/lib/osoby/dane'
+import { osobaDostepna, rodzinaDostepna } from '@/lib/konta/zyjacy'
+import { Konflikt, stanOsob, zapiszRodzine } from '@/lib/osoby/dane'
 import { polacz, rozlacz } from '@/lib/osoby/relacje'
 import { poprawRodzine, type Rodzina } from '@/lib/osoby/model'
 import { zNadaniemNumerow } from '@/lib/katalog/dane'
@@ -8,12 +8,6 @@ import { zNadaniemNumerow } from '@/lib/katalog/dane'
 // Relacje w panelu: połącz istniejące osoby, wypisz z rodziny, zapisz ślub/rozwód i kolejność dzieci.
 // KAT-01: po udanym zapisie – numery katalogowe dla nowych pozycji publicznych
 export const POST = zNadaniemNumerow(zapiszPOST)
-
-/** Rodzina z osobą niedostępną dla konta (żyjącą bez uprawnienia, „tylko ja”) – jak nieistniejąca. */
-function rodzinaDostepna(s: Awaited<ReturnType<typeof stanOsob>>, id: string, dostepna: ReturnType<typeof osobaDostepna>): boolean {
-    const r = s.drzewo.rodziny.get(id)
-    return !r || [r.maz, r.zona, ...r.dzieci].filter((x): x is string => !!x).every((x) => !s.drzewo.osoby.has(x) || dostepna(s, x))
-}
 
 async function zapiszPOST(req: Request) {
     const b = brakDostepu(req); if (b) return b
@@ -35,11 +29,14 @@ async function zapiszPOST(req: Request) {
         if (d?.akcja === 'zapisz' && d.rodzina?.id && s.drzewo.rodziny.has(d.rodzina.id)) {
             const ist = s.drzewo.rodziny.get(d.rodzina.id)!
             const n = d.rodzina as Rodzina
+            // łatka 25.12 (zasada 2.3): karta wczytana przed cudzą zmianą nie nadpisuje jej po cichu
+            if (typeof n.wersja === 'number' && n.wersja !== (ist.wersja ?? 0)) return Response.json({ blad: 'Ktoś zmienił to małżeństwo w międzyczasie – odśwież stronę.' }, { status: 409 })
             // z panelu zmieniają się tylko zdarzenia i kolejność dzieci (te same osoby)
             const dzieci = n.dzieci?.length === ist.dzieci.length && n.dzieci.every((c) => ist.dzieci.includes(c)) ? n.dzieci : ist.dzieci
             return Response.json({ rodzina: await zapiszRodzine(poprawRodzine({ ...ist, zdarzenia: n.zdarzenia ?? ist.zdarzenia, dzieci })) })
         }
     } catch (e) {
+        if (e instanceof Konflikt) return Response.json({ blad: e.message }, { status: 409 })
         return Response.json({ blad: e instanceof Error ? e.message : String(e) }, { status: 500 })
     }
     return Response.json({ blad: 'nieznane polecenie' }, { status: 400 })

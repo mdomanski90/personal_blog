@@ -12,6 +12,12 @@ export function osobaDostepna(req: Request): (s: StanDostepu, id: string) => boo
     return (s, id) => (zyjacy || !s.zyje(id)) && (tylkoJa || s.widocznosc(id) !== 'ja')
 }
 
+/** Rodzina z osobą niedostępną dla konta (żyjącą bez uprawnienia, „tylko ja”) – jak nieistniejąca. */
+export function rodzinaDostepna(s: StanDostepu & { drzewo: { osoby: Map<string, unknown>; rodziny: Map<string, { maz?: string; zona?: string; dzieci: string[] }> } }, id: string, dostepna: ReturnType<typeof osobaDostepna>): boolean {
+    const r = s.drzewo.rodziny.get(id)
+    return !r || [r.maz, r.zona, ...r.dzieci].filter((x): x is string => !!x).every((x) => !s.drzewo.osoby.has(x) || dostepna(s, x))
+}
+
 /** Odmowa dla trasy jednej osoby, gdy osoba żyje, a konto nie ma uprawnienia (403), albo jest „tylko ja” bez roli administratora (404). */
 export async function odmowaOsobyZyjacej(req: Request, id: string): Promise<Response | null> {
     const zyjacy = widziZyjacych(req), tylkoJa = widziTylkoJaZadanie(req)

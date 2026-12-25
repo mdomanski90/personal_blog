@@ -1,9 +1,9 @@
 import { brakDostepu } from '@/lib/plany/dane'
-import { odmowaOsobyZyjacej, osobaDostepna } from '@/lib/konta/zyjacy'
+import { odmowaOsobyZyjacej, osobaDostepna, rodzinaDostepna } from '@/lib/konta/zyjacy'
 import { widziTylkoJaZadanie } from '@/lib/konta/straz'
 import { BLAD_TYLKO_JA } from '@/lib/plany/tylko-ja'
-import { Konflikt, obrzadekZdarzenia, stanOsob, usunOsobe, zapiszOsobe } from '@/lib/osoby/dane'
-import { ID_OSOBY, poprawOsobe, rokUrodzenia, widocznoscOsoby, type Osoba } from '@/lib/osoby/model'
+import { Konflikt, obrzadekZdarzenia, stanOsob, usunOsobe, zapiszOsobeZRodzinami, type ZapisRazem } from '@/lib/osoby/dane'
+import { ID_OSOBY, rokUrodzenia, widocznoscOsoby, type Osoba } from '@/lib/osoby/model'
 import { ostrzezeniaWgOsob, skrot } from '@/lib/osoby/serwer'
 import { parafie } from '@/lib/archiwum'
 import { maBiogram } from '@/lib/osoby/biogramy'
@@ -55,13 +55,21 @@ async function zapiszPUT(req: Request, { params }: { params: Promise<{ id: strin
     const { id } = await params
     const zyjacy = await odmowaOsobyZyjacej(req, id); if (zyjacy) return zyjacy // P7a: „dane osób żyjących”
     if (!ID_OSOBY.test(id)) return Response.json({ blad: 'zły identyfikator' }, { status: 400 })
-    const d = (await req.json().catch(() => null)) as { osoba?: Osoba } | null
-    if (!d?.osoba) return Response.json({ blad: 'brak danych' }, { status: 400 })
-    if (d.osoba.widocznosc === 'ja' && !widziTylkoJaZadanie(req)) return Response.json({ blad: BLAD_TYLKO_JA }, { status: 403 })
+    // łatka 25.12: osoba i śluby jednym zapisem (samo „osoba” – jak dotąd)
+    const d = (await req.json().catch(() => null)) as { osoba?: Osoba; rodziny?: unknown } | null
+    const rodziny = (Array.isArray(d?.rodziny) ? d.rodziny : []) as NonNullable<ZapisRazem['rodziny']>
+    if (!d || (!d.osoba && !rodziny.length) || rodziny.some((r) => typeof r?.id !== 'string' || typeof r.wersja !== 'number' || !Array.isArray(r.zdarzenia))) return Response.json({ blad: 'brak danych' }, { status: 400 })
+    if (d.osoba && typeof d.osoba.wersja !== 'number') return Response.json({ blad: 'Odśwież stronę – brak wersji osoby.' }, { status: 409 })
+    if (rodziny.length) {
+        const s = await stanOsob(), dostepna = osobaDostepna(req)
+        if (rodziny.some((r) => !rodzinaDostepna(s, r.id, dostepna))) return Response.json({ blad: 'Nie ma takiej rodziny.' }, { status: 400 })
+    }
+    if (d.osoba?.widocznosc === 'ja' && !widziTylkoJaZadanie(req)) return Response.json({ blad: BLAD_TYLKO_JA }, { status: 403 })
     try {
-        const o = await zapiszOsobe(poprawOsobe({ ...d.osoba, id }), d.osoba.wersja)
+        const w = await zapiszOsobeZRodzinami(id, { osoba: d.osoba, rodziny })
+        const o = w.osoba ?? (await stanOsob()).drzewo.osoby.get(id)!
         await zapiszOstatniePozycje([{ href: `/keystatic/osoby/${id}`, nazwa: `osoba „${nazwaOsoby(o) || id}”`, rodzaj: 'osoba', ...(o.widocznosc !== 'ja' ? { strona: `/osoby/${id}` } : {}) }]).catch(() => {}) // P6a: „wróć do pracy”
-        return Response.json({ osoba: o })
+        return Response.json({ osoba: o, rodziny: w.rodziny })
     } catch (e) {
         if (e instanceof Konflikt) return Response.json({ blad: e.message }, { status: 409 })
         return Response.json({ blad: e instanceof Error ? e.message : String(e) }, { status: 500 })

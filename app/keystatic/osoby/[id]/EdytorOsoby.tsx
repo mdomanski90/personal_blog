@@ -23,6 +23,9 @@ type Dane = {
     wszystkie: Skrot[]
 }
 
+/** niezapisane śluby i rozwody jednej rodziny: zdarzenia, wersja rodziny z wczytania, numer zmiany */
+type ZmianaRodziny = { zdarzenia: Zdarzenie[]; wersja: number; nr: number }
+
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l')
 
 function LinkOsoby({ o }: { o: Skrot | null | undefined }) {
@@ -149,21 +152,54 @@ export default function EdytorOsoby({ id }: { id: string }) {
     const [brudne, ustawBrudne] = React.useState(false)
     const [msg, ustawMsg] = React.useState('')
     const [miejsca, ustawMiejsca] = React.useState<{ id: string; nazwa: string }[]>([])
+    // Łatka 25.12 (A3-03): zmienione śluby i rozwody czekają razem ze zmianami osoby na jeden zapis („zapisz”, Ctrl+S)
+    const [sluby, ustawSluby] = React.useState<Record<string, ZmianaRodziny>>({})
+    // numer ostatniej zmiany i numer zmiany objętej ostatnim zapisem – pisanie w trakcie zapisu nie ginie
+    const zmiana = React.useRef(0)
+    const zapisana = React.useRef(0)
+    const zmianaOsoby = React.useRef(0)
+    const zapisanaOsoba = React.useRef(0)
+    const trwaZapis = React.useRef<Promise<boolean> | null>(null)
 
     const wczytaj = React.useCallback(async () => {
-        const r = await fetch(`/api/keystatic/osoby/${id}`)
-        if (!r.ok) { ustawMsg(r.status === 404 ? 'Nie ma takiej osoby.' : r.status === 401 ? 'Brak dostępu (hasło panelu).' : 'Nie udało się wczytać.'); return }
+        const r = await fetch(`/api/keystatic/osoby/${id}`).catch(() => null)
+        if (!r?.ok) { ustawMsg(!r ? 'Nie udało się połączyć z serwerem.' : r.status === 404 ? 'Nie ma takiej osoby.' : r.status === 401 ? 'Brak dostępu (hasło panelu).' : 'Nie udało się wczytać.'); return }
         const d = (await r.json()) as Dane
-        ustawDane(d); ustawO(d.osoba); ustawBrudne(false)
+        ustawDane(d)
+        // pola formularza podmieniamy tylko wtedy, gdy nie ma w nich niezapisanych zmian
+        if (zmiana.current === zapisana.current) { ustawO(d.osoba); ustawSluby({}); ustawBrudne(false) }
     }, [id])
     React.useEffect(() => { wczytaj(); fetch('/api/keystatic/osoby').then((r) => r.json()).then((d) => ustawMiejsca(d.miejsca ?? [])).catch(() => {}) }, [wczytaj])
 
-    const zmien = (zm: Partial<Osoba>) => { ustawO((x) => (x ? { ...x, ...zm } : x)); ustawBrudne(true) }
-    const zapisz = React.useCallback(async () => {
-        if (!o) return
-        const r = await wyslij(`/api/keystatic/osoby/${id}`, { osoba: o }, 'PUT')
-        if (r.ok) { ustawMsg('zapisano'); setTimeout(() => ustawMsg(''), 1500); await wczytaj() } else ustawMsg(r.j.blad ?? 'błąd zapisu')
-    }, [o, id, wczytaj])
+    const zmien = (zm: Partial<Osoba>) => { zmiana.current++; zmianaOsoby.current++; ustawO((x) => (x ? { ...x, ...zm } : x)); ustawBrudne(true) }
+    const zmienSlub = (f: Rodzina, zdarzenia: Zdarzenie[]) => {
+        const nr = ++zmiana.current
+        ustawSluby((s) => ({ ...s, [f.id]: { zdarzenia, wersja: s[f.id]?.wersja ?? f.wersja, nr } }))
+        ustawBrudne(true)
+    }
+    /** Zapis osoby i ślubów; true – zapisane (albo nie było czego), false – nic nie zapisano, zmiany zostają w polach. */
+    const zapisz = React.useCallback((): Promise<boolean> => {
+        if (trwaZapis.current) return trwaZapis.current
+        if (!o || zmiana.current === zapisana.current) return Promise.resolve(true)
+        const nr = zmiana.current, nrOsoby = zmianaOsoby.current
+        const rodziny = Object.entries(sluby).map(([idr, s]) => ({ id: idr, zdarzenia: s.zdarzenia, wersja: s.wersja }))
+        const z = (async () => {
+            const r = await wyslij(`/api/keystatic/osoby/${id}`, { ...(nrOsoby !== zapisanaOsoba.current ? { osoba: o } : {}), rodziny }, 'PUT').catch(() => null)
+            if (!r?.ok) { ustawMsg(r?.j.blad ?? 'Nie zapisano – brak połączenia z serwerem. Zmiany zostają w polach.'); return false }
+            const w = r.j as unknown as { osoba: Osoba; rodziny: Rodzina[] }
+            zapisana.current = nr; zapisanaOsoba.current = nrOsoby
+            // nowe wersje od razu, a wpisane w międzyczasie zmiany zostają do następnego zapisu
+            ustawO((x) => (x ? { ...x, wersja: w.osoba.wersja } : x))
+            ustawSluby((s) => Object.fromEntries(Object.entries(s).filter(([, x]) => x.nr > nr).map(([idr, x]) => [idr, { ...x, wersja: w.rodziny.find((f) => f.id === idr)?.wersja ?? x.wersja }])))
+            ustawDane((d) => (d ? { ...d, malzenstwa: d.malzenstwa.map((m) => ({ ...m, rodzina: w.rodziny.find((f) => f.id === m.rodzina.id) ?? m.rodzina })) } : d))
+            ustawBrudne(zmiana.current !== nr)
+            ustawMsg('zapisano'); setTimeout(() => ustawMsg((m) => (m === 'zapisano' ? '' : m)), 1500)
+            await wczytaj()
+            return true
+        })().finally(() => { trwaZapis.current = null })
+        trwaZapis.current = z
+        return z
+    }, [o, sluby, id, wczytaj])
     React.useEffect(() => {
         const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); zapisz() } }
         const przed = (e: BeforeUnloadEvent) => { if (brudne) e.preventDefault() }
@@ -171,21 +207,17 @@ export default function EdytorOsoby({ id }: { id: string }) {
         return () => { window.removeEventListener('keydown', k); window.removeEventListener('beforeunload', przed) }
     }, [zapisz, brudne])
 
+    // relacje zmieniają się od razu na serwerze; gdy wcześniejszy zapis pól się nie uda, relacji nie ruszamy i niczego nie wczytujemy
     const relacja = async (cialo: Record<string, unknown>) => {
         if (brudne && !confirm('Masz niezapisane zmiany tej osoby. Zapisać je najpierw?')) return
-        if (brudne) await zapisz()
+        if (!(await zapisz())) return
         const r = await wyslij('/api/keystatic/osoby/rodzina', cialo)
         if (!r.ok) ustawMsg(r.j.blad ?? 'błąd')
         await wczytaj()
     }
     const nowaWRodzinie = async (imiona: string, nazwisko: string, jako: string, rodzina?: string, plec = 'U') => {
-        if (brudne) await zapisz()
+        if (!(await zapisz())) return
         const r = await wyslij('/api/keystatic/osoby', { akcja: 'nowa', imiona, nazwisko, plec, relacja: { do: id, jako, rodzina } })
-        if (!r.ok) ustawMsg(r.j.blad ?? 'błąd')
-        await wczytaj()
-    }
-    const zapiszRodzine = async (f: Rodzina) => {
-        const r = await wyslij('/api/keystatic/osoby/rodzina', { akcja: 'zapisz', rodzina: f })
         if (!r.ok) ustawMsg(r.j.blad ?? 'błąd')
         await wczytaj()
     }
@@ -312,7 +344,7 @@ export default function EdytorOsoby({ id }: { id: string }) {
             <section className="pn-karta" aria-labelledby="malzenstwa-t">
                 <h2 id="malzenstwa-t">małżeństwa i dzieci</h2>
                 {dane.malzenstwa.map((m) => {
-                    const slub = m.rodzina.zdarzenia
+                    const slub = sluby[m.rodzina.id]?.zdarzenia ?? m.rodzina.zdarzenia
                     return (
                         <div key={m.rodzina.id} className="pn-kol pn-ramka">
                             <div className="pn-rzad">
@@ -322,13 +354,10 @@ export default function EdytorOsoby({ id }: { id: string }) {
                             </div>
                             {slub.map((z) => (
                                 <EdycjaZdarzenia key={z.id} z={z} miejsca={miejsca} zParafii={dane.zParafii[z.id]} wszystkie={wszyscyBezMnie} osoby={dane.osoby} zrodla={dane.zrodla} rodzajeDozwolone={['slub', 'rozwod', 'inne']}
-                                    zmien={(n) => { m.rodzina.zdarzenia = slub.map((x) => (x.id === z.id ? n : x)); ustawDane({ ...dane }) }}
-                                    usun={() => confirm('Usunąć?') && zapiszRodzine({ ...m.rodzina, zdarzenia: slub.filter((x) => x.id !== z.id) })} />
+                                    zmien={(n) => zmienSlub(m.rodzina, slub.map((x) => (x.id === z.id ? n : x)))}
+                                    usun={() => confirm('Usunąć to zdarzenie?') && zmienSlub(m.rodzina, slub.filter((x) => x.id !== z.id))} />
                             ))}
-                            <div className="pn-rzad">
-                                {!slub.some((z) => z.rodzaj === 'slub') && <button type="button" onClick={() => zapiszRodzine({ ...m.rodzina, zdarzenia: [...slub, { id: noweIdZdarzenia(), rodzaj: 'slub' }] })} className="pn-btn pn-btn-maly">+ ślub</button>}
-                                <button type="button" onClick={() => zapiszRodzine(m.rodzina)} className="pn-btn pn-btn-maly">zapisz ślub / rozwód</button>
-                            </div>
+                            {!slub.some((z) => z.rodzaj === 'slub') && <button type="button" onClick={() => zmienSlub(m.rodzina, [...slub, { id: noweIdZdarzenia(), rodzaj: 'slub' }])} className="pn-btn pn-btn-maly pn-samo">+ ślub</button>}
                             <span className="pn-maly">dzieci</span>
                             <div className="pn-rzad">{m.dzieci.map((c) => <LinkOsoby key={c.id} o={c} />)}</div>
                             <WyborOsoby wszystkie={wszyscyBezMnie} bez={[id, ...m.dzieci.map((c) => c.id)]} etykieta="dziecko" onWybor={(x) => relacja({ akcja: 'polacz', osoba: x, z: id, jako: 'dziecko', rodzina: m.rodzina.id })} onNowa={(i, n) => nowaWRodzinie(i, n, 'dziecko', m.rodzina.id)} />

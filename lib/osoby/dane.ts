@@ -96,6 +96,40 @@ export async function zapiszRodzine(f: Rodzina): Promise<Rodzina> {
     return p
 }
 
+export interface ZapisRazem {
+    /** osoba z wersją z wczytania; brak – zmieniono tylko małżeństwa */
+    osoba?: Osoba
+    /** śluby i rozwody w rodzinach tej osoby: tylko zdarzenia, z wersją rodziny z wczytania */
+    rodziny?: { id: string; zdarzenia: Zdarzenie[]; wersja: number }[]
+}
+
+let kolejkaZapisu: Promise<unknown> = Promise.resolve()
+
+/**
+ * Łatka 25.12 (audyt nr 3, A3-03; zasada 2.3): osoba i śluby zapisywane razem. Najpierw sprawdzane są wszystkie wersje –
+ * przy konflikcie nie zapisuje się nic. Skład rodziny (małżonkowie, dzieci) zostaje z pliku. Zapisy idą po kolei.
+ */
+export function zapiszOsobeZRodzinami(id: string, z: ZapisRazem): Promise<{ osoba: Osoba | null; rodziny: Rodzina[] }> {
+    const zadanie = kolejkaZapisu.then(async () => {
+        if (!ID_OSOBY.test(id)) throw new Error('zły identyfikator osoby')
+        const d = await wczytajDrzewo()
+        const obecna = d.osoby.get(id)
+        if (z.osoba && obecna && (obecna.wersja ?? 0) !== z.osoba.wersja) throw new Konflikt('Ktoś zmienił tę osobę w międzyczasie. Nic nie zapisano – skopiuj swoje zmiany i odśwież stronę.')
+        const rodziny = (z.rodziny ?? []).map((r) => {
+            const f = d.rodziny.get(r.id)
+            if (!f || (f.maz !== id && f.zona !== id)) throw new Konflikt('Tego małżeństwa już nie ma na karcie osoby. Nic nie zapisano – skopiuj swoje zmiany i odśwież stronę.')
+            if ((f.wersja ?? 0) !== r.wersja) throw new Konflikt('Ktoś zmienił to małżeństwo w międzyczasie. Nic nie zapisano – skopiuj swoje zmiany i odśwież stronę.')
+            return { ...f, zdarzenia: r.zdarzenia }
+        })
+        const osoba = z.osoba ? await zapiszOsobe(poprawOsobe({ ...z.osoba, id }), z.osoba.wersja) : null
+        const zapisane: Rodzina[] = []
+        for (const f of rodziny) zapisane.push(await zapiszRodzine(f))
+        return { osoba, rodziny: zapisane }
+    })
+    kolejkaZapisu = zadanie.catch(() => undefined)
+    return zadanie
+}
+
 export async function usunRodzine(id: string) {
     if (!ID_RODZINY.test(id)) return
     const kosz = path.join(/*turbopackIgnore: true*/ KATALOG(), '_kosz')
