@@ -66,6 +66,7 @@ export const MENU: GrupaMenu[] = [
     { klucz: 'administracja', nazwa: 'administracja', ikona: 'administracja', pozycje: [
         { klucz: 'dostep', nazwa: 'konta i dostęp', href: '/keystatic/panel/dostep' },
         { klucz: 'wyglad', nazwa: 'wygląd strony', href: '/keystatic/panel/wyglad' },
+        { klucz: 'kalendarz', nazwa: 'kalendarz rocznic', href: '/keystatic/panel/kalendarz' },
         { klucz: 'menuPanelu', nazwa: 'menu panelu', href: sin('menuPanelu') },
         { klucz: 'kregiStopka', nazwa: 'kręgi i stopka', href: sin('kregiStopka') },
         { klucz: 'przekierowania', nazwa: 'przekierowania adresów', href: sin('przekierowania') },

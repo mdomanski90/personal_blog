@@ -124,6 +124,9 @@ test('trasy API panelu: każda trasa i metoda z app/api/keystatic ma regułę; o
     assert.deepEqual(uprawnieniaTrasy('/api/keystatic/panel', 'POST'), ['operacje'])
     assert.deepEqual(uprawnieniaTrasy('/api/keystatic/panel/praca', 'POST'), ['panel'])
     assert.deepEqual(uprawnieniaTrasy('/api/keystatic/panel/wyglad', 'PUT'), ['administracja'])
+    // kalendarz rocznic (26.12): także odczyt – lista osób żyjących
+    assert.deepEqual(uprawnieniaTrasy('/api/keystatic/panel/kalendarz', 'GET'), ['administracja'])
+    assert.deepEqual(uprawnieniaTrasy('/api/keystatic/panel/kalendarz', 'POST'), ['administracja'])
     assert.equal(uprawnieniaTrasy('/api/keystatic/cos-nowego', 'POST'), null)
 })
 
@@ -182,6 +185,7 @@ test('menu panelu według uprawnień: redaktor bez planów nie widzi planów ani
     // każda pozycja menu jest widoczna dla administratora
     for (const g of MENU) for (const kl of g.pozycje.length ? g.pozycje.map((p) => p.klucz) : [g.klucz]) assert.ok(pozycjaMenuDlaKonta(kl, adm), kl)
     assert.equal(uprawnienieStrony('/keystatic/panel/dostep'), 'administracja')
+    assert.equal(uprawnienieStrony('/keystatic/panel/kalendarz'), 'administracja')
     assert.equal(uprawnienieStrony('/keystatic/singleton/menuPanelu'), 'administracja')
     assert.equal(uprawnienieStrony('/keystatic/panel'), 'panel')
     assert.equal(uprawnienieStrony('/keystatic/collection/posts/item/x'), 'panel')

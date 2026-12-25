@@ -875,3 +875,10 @@ button.pn-szukaj { background: var(--pn-pole); border-color: var(--pn-linia); }
   .wa .wa-pastylka { min-height: 44px; border-radius: 22px; }
   .wa-pastylka button { width: 36px; height: 36px; }
 }
+/* kalendarz rocznic (26.12): pole wyboru osób z warsztatu wewnątrz zwykłej karty – style .wa bez układu pełnoekranowego */
+.wa.wa-w-karcie { display: contents; }
+.pn .kr-dni { max-height: 420px; }
+.kr-dzien { align-items: flex-start; flex-direction: column; }
+.kr-dzien ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.kr-dzien .pn-tag { margin-left: 8px; }
+.kr-adres { align-items: center; padding: 12px; gap: 10px; }

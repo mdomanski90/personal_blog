@@ -3,6 +3,7 @@ import { JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 import { ThemeProvider } from './providers/ThemeProvider'
 import { ViewTransitions } from 'next-view-transitions'
+import TrybEkranu from './components/TrybEkranu'
 
 const jetbrainsMono = JetBrains_Mono({
     subsets: ['latin'],
@@ -40,6 +41,7 @@ export default function RootLayout({
                 disableTransitionOnChange
             >
                 {children}
+                <TrybEkranu />
             </ThemeProvider>
 
             </body>

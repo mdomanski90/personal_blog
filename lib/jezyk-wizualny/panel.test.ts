@@ -22,6 +22,8 @@ const PLIKI_RAMY = [
     'app/keystatic/MenuKonta.tsx', 'app/keystatic/panel/dostep/page.tsx', 'app/keystatic/panel/dostep/wspolne.tsx', 'app/keystatic/panel/dostep/[id]/page.tsx', 'app/keystatic/panel/dostep/role/page.tsx', 'lib/konta/model.ts',
     // P7b (TER-01): „w terenie” i „z terenu”
     'app/keystatic/RamaTerenu.tsx', 'app/keystatic/teren/page.tsx', 'app/keystatic/teren/wspolne.tsx', 'app/keystatic/teren/plan/[slug]/PlanTerenowy.tsx', 'app/keystatic/teren/nowe/page.tsx',
+    // kalendarz rocznic (26.12)
+    'app/keystatic/panel/kalendarz/page.tsx', 'lib/kalendarz/ustawienia.ts',
     'app/keystatic/teren/wyslij/page.tsx', 'app/keystatic/teren/konto/page.tsx', 'app/keystatic/panel/teren/page.tsx',
 ]
 const blokTokenow = (sel: string) => /^(\.pn|\.dark \.pn)$/.test(sel) || /kui-scheme--/.test(sel)

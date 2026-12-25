@@ -233,7 +233,8 @@ export function uprawnieniaTrasy(sciezka: string, metoda: string): Uprawnienie[]
     const odczyt = m === 'GET' || m === 'HEAD'
     const pasuje = (r: RegExp) => r.test(p)
     // konta, kopie, wygląd strony – tylko administrator (także odczyt: kopia zawiera wszystko, lista kont – dane osób)
-    if (pasuje(/^\/panel\/(konta|kopia)(\/|$)/)) return ['administracja']
+    // kalendarz rocznic (26.12): także odczyt – lista osób żyjących i adresy
+    if (pasuje(/^\/panel\/(konta|kopia|kalendarz)(\/|$)/)) return ['administracja']
     if (pasuje(/^\/osoby\/eksport$/)) return ['administracja']
     // P7b (TER-01): teren. Zapis czynności i odczyt planu „dla terenu” – „plany-teren” (trasa sprawdza jeszcze listę planów konta);
     // plik planu – trasa sama sprawdza „panel” albo dostęp terenowy do tego planu; nowe miejsca – „teren”; reszta tras terenowych
@@ -356,7 +357,7 @@ export function celStronyPanelu(sciezka: string, u: Set<Uprawnienie>): string | 
 
 /** Strona panelu (ścieżka) → uprawnienie do jej otwarcia; reszta panelu – „panel”. */
 export function uprawnienieStrony(sciezka: string): Uprawnienie {
-    if (/^\/keystatic\/panel\/(dostep|wyglad|system|szablony|wzorce)(\/|$)/.test(sciezka)) return 'administracja'
+    if (/^\/keystatic\/panel\/(dostep|wyglad|system|szablony|wzorce|kalendarz)(\/|$)/.test(sciezka)) return 'administracja'
     if (/^\/keystatic\/singleton\/(menuPanelu|kregiStopka|przekierowania|stronaGlowna|wstepyDzialow|oProjekcie)(\/|$)/.test(sciezka)) return 'administracja'
     return 'panel'
 }

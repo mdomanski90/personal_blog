@@ -48,7 +48,7 @@ test('ukrycie wszystkich pozycji grupy ukrywa grupę; pulpitu i „menu panelu�
 test('P7a: menu wg plansz – „osoby i drzewo” w głównej części, „administracja” zamiast „narzędzi”, „połącz wzmianki” w treściach', () => {
     assert.equal(MENU.find((g) => g.klucz === 'narzedzia'), undefined)
     assert.deepEqual(MENU.find((g) => g.klucz === 'osoby'), { klucz: 'osoby', nazwa: 'osoby i drzewo', ikona: 'osoby', href: '/keystatic/osoby', pozycje: [] })
-    assert.deepEqual(MENU.find((g) => g.klucz === 'administracja')!.pozycje.map((p) => p.klucz), ['dostep', 'wyglad', 'menuPanelu', 'kregiStopka', 'przekierowania', 'system', 'operacje', 'szablony', 'wzorce'])
+    assert.deepEqual(MENU.find((g) => g.klucz === 'administracja')!.pozycje.map((p) => p.klucz), ['dostep', 'wyglad', 'kalendarz', 'menuPanelu', 'kregiStopka', 'przekierowania', 'system', 'operacje', 'szablony', 'wzorce'])
     assert.ok(MENU.find((g) => g.klucz === 'tresci')!.pozycje.some((p) => p.klucz === 'polacz'))
 })
 

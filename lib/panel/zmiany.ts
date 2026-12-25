@@ -12,6 +12,7 @@ const USTAWIENIA: Record<string, { opis: string; href: string }> = {
     'wstepy-dzialow': { opis: 'wstępy działów', href: '/keystatic/singleton/wstepyDzialow' },
     'strona-glowna': { opis: 'strona główna (ustawienia)', href: '/keystatic/singleton/stronaGlowna' },
     'menu-panelu': { opis: 'menu panelu', href: '/keystatic/singleton/menuPanelu' },
+    'kalendarz': { opis: 'kalendarz rocznic', href: '/keystatic/panel/kalendarz' },
     'kopia': { opis: 'kopia na komputer', href: '/keystatic/panel/system' },
 }
 
