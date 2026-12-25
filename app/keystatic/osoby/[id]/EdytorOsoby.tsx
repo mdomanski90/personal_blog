@@ -2,8 +2,13 @@
 // Edytor osoby w panelu (PK: w ramie panelu, klasy z app/keystatic/panel.css): dane, zdarzenia (z obrządkiem i chrzestnymi), rodzina, źródła, notatki, ostrzeżenia.
 import * as React from 'react'
 import { formatujEdtf, czyPoprawnaEdtf } from '@/lib/edtf'
-import { OBRZADKI, RODZAJE_ZDARZEN, ZDARZENIA_Z_OBRZADKIEM, adresAncestry, noweIdZdarzenia, sortujZdarzenia, tekstSprawdzeniaZycia, type Obrzadek, type Osoba, type RodzajZdarzenia, type Rodzina, type Zdarzenie, type Zrodlo } from '@/lib/osoby/model'
+import { OBRZADKI, RODZAJE_ZDARZEN, ZDARZENIA_Z_OBRZADKIEM, lataZycia, noweIdZdarzenia, sortujZdarzenia, tekstSprawdzeniaZycia, type Obrzadek, type Osoba, type RodzajZdarzenia, type Rodzina, type Zdarzenie, type Zrodlo, type Cytat } from '@/lib/osoby/model'
+import { zrodlaKarty, opisCytatu, dodajCytat, nazwaZdarzenia } from '@/lib/osoby/cytaty'
+import { rowne, type Sciezka } from '@/lib/panel/scal'
 import { wyslij } from '../wspolne'
+import { szkicNaSerwerze, useEdycja } from '../../wspolne/useEdycja'
+import PasekEdytora from '../../wspolne/PasekEdytora'
+import { DodajZrodlo, PastylkiZrodel, type MaterialDoZrodla, type Slowniki } from './Zrodla'
 
 type Skrot = { id: string; nazwa: string; imiona: string; nazwisko: string; plec: string; lata: string; miejsce: string; zyje: boolean; widocznosc: string }
 type Dane = {
@@ -23,8 +28,18 @@ type Dane = {
     wszystkie: Skrot[]
 }
 
-/** niezapisane śluby i rozwody jednej rodziny: zdarzenia, wersja rodziny z wczytania, numer zmiany */
-type ZmianaRodziny = { zdarzenia: Zdarzenie[]; wersja: number; nr: number }
+/** Warsztat 25.12: to, co edytuje się w szkicu i zapisuje razem – osoba (bez wersji i czasu) oraz zdarzenia małżeństw (śluby, rozwody). */
+type Edytowane = { osoba: Omit<Osoba, 'id' | 'wersja' | 'zmieniono'>; sluby: Record<string, Zdarzenie[]> }
+type Wersje = { osoba: number; rodziny: Record<string, number> }
+const edytowane = (o: Osoba, rodziny: Rodzina[]): { dane: Edytowane; wersja: Wersje } => {
+    const { id: _i, wersja, zmieniono: _z, ...osoba } = o
+    return { dane: { osoba, sluby: Object.fromEntries(rodziny.map((f) => [f.id, f.zdarzenia])) }, wersja: { osoba: wersja, rodziny: Object.fromEntries(rodziny.map((f) => [f.id, f.wersja])) } }
+}
+const POLA: Record<string, string> = {
+    imiona: 'imiona', nazwisko: 'nazwisko', inneNazwiska: 'inne nazwiska', inneZapisy: 'inne zapisy imienia i nazwiska', przydomek: 'przydomek', plec: 'płeć', zyje: 'żyje', widocznosc: 'widoczność karty',
+    notatki: 'notatki', zglosil: 'zgłosił(a)', cytaty: 'źródła', multimedia: 'zdjęcia i dokumenty z Ancestry', znaczniki: 'znaczniki', uwagi: 'uwagi z importu', portret: 'zdjęcie',
+    data: 'data', dataTekst: 'data z Ancestry', miejsce: 'miejsce', miejsceId: 'połączona miejscowość', obrzadek: 'obrządek', chrzestni: 'chrzestni', opis: 'opis', nazwa: 'nazwa', rodzaj: 'rodzaj',
+}
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l')
 
@@ -65,9 +80,9 @@ function WyborOsoby({ wszystkie, bez, onWybor, onNowa, etykieta }: { wszystkie: 
     )
 }
 
-function EdycjaZdarzenia({ z, zmien, usun, miejsca, zParafii, wszystkie, osoby, zrodla, rodzajeDozwolone }: {
-    z: Zdarzenie; zmien: (z: Zdarzenie) => void; usun: () => void; miejsca: { id: string; nazwa: string }[]; zParafii?: Obrzadek | null
-    wszystkie: Skrot[]; osoby: Record<string, Skrot | null>; zrodla: Record<string, Zrodlo>; rodzajeDozwolone: RodzajZdarzenia[]
+function EdycjaZdarzenia({ z, zmien, usun, miejsca, zParafii, wszystkie, osoby, slowniki, rodzajeDozwolone }: {
+    z: Zdarzenie; zmien: (z: Zdarzenie, pole?: string) => void; usun: () => void; miejsca: { id: string; nazwa: string }[]; zParafii?: Obrzadek | null
+    wszystkie: Skrot[]; osoby: Record<string, Skrot | null>; slowniki: Slowniki; rodzajeDozwolone: RodzajZdarzenia[]
 }) {
     const [rozwin, ustawRozwin] = React.useState(!z.data && !z.miejsce)
     const dataOk = !z.data || czyPoprawnaEdtf(z.data)
@@ -86,6 +101,7 @@ function EdycjaZdarzenia({ z, zmien, usun, miejsca, zParafii, wszystkie, osoby, 
                 {z.chrzestni?.length ? <span className="pn-maly">chrzestni: {z.chrzestni.length}</span> : null}
                 <span className="pn-prawo pn-maly" aria-hidden="true">{rozwin ? '▲' : '▼'}</span>
             </button>
+            <PastylkiZrodel cytaty={z.cytaty} slowniki={slowniki} wymagane zmien={(cytaty) => zmien({ ...z, cytaty })} tytulOkna={`źródło: ${z.rodzaj === 'inne' ? z.nazwa || 'zdarzenie' : RODZAJE_ZDARZEN[z.rodzaj]}`} />
             {rozwin && (
                 <div className="pn-formularz pn-formularz-4">
                     <label className="pn-pole"><span>rodzaj</span>
@@ -120,12 +136,6 @@ function EdycjaZdarzenia({ z, zmien, usun, miejsca, zParafii, wszystkie, osoby, 
                     )}
                     <label className="pn-pole pn-caly"><span>opis</span>
                         <textarea value={z.opis ?? ''} onChange={(e) => zmien({ ...z, opis: e.target.value || undefined })} rows={2} className="pn-in" /></label>
-                    {z.cytaty?.length ? (
-                        <div className="pn-kol pn-caly">
-                            <span className="pn-maly">źródła</span>
-                            {z.cytaty.map((c, i) => <Cytat key={i} c={c} zrodla={zrodla} usun={() => zmien({ ...z, cytaty: z.cytaty!.filter((_, j) => j !== i) })} />)}
-                        </div>
-                    ) : null}
                     <button type="button" onClick={usun} className="pn-btn pn-btn-maly pn-samo pn-blad">usuń zdarzenie</button>
                 </div>
             )}
@@ -133,102 +143,84 @@ function EdycjaZdarzenia({ z, zmien, usun, miejsca, zParafii, wszystkie, osoby, 
     )
 }
 
-function Cytat({ c, zrodla, usun }: { c: NonNullable<Zdarzenie['cytaty']>[number]; zrodla: Record<string, Zrodlo>; usun: () => void }) {
-    const z = c.zrodlo ? zrodla[c.zrodlo] : null
-    const a = adresAncestry(c.apid)
-    return (
-        <span className="pn-rzad pn-maly">
-            <span>{z?.tytul ?? 'źródło'}{c.strona && ` – ${c.strona}`}</span>
-            {a && <a href={a} target="_blank" rel="noreferrer">rekord w Ancestry ↗</a>}
-            {c.www && <a href={c.www} target="_blank" rel="noreferrer">link ↗</a>}
-            <button type="button" onClick={usun} className="pn-btn pn-btn-maly" aria-label="usuń źródło">×</button>
-        </span>
-    )
-}
-
 export default function EdytorOsoby({ id }: { id: string }) {
     const [dane, ustawDane] = React.useState<Dane | null>(null)
-    const [o, ustawO] = React.useState<Osoba | null>(null)
-    const [brudne, ustawBrudne] = React.useState(false)
     const [msg, ustawMsg] = React.useState('')
     const [miejsca, ustawMiejsca] = React.useState<{ id: string; nazwa: string }[]>([])
-    // Łatka 25.12 (A3-03): zmienione śluby i rozwody czekają razem ze zmianami osoby na jeden zapis („zapisz”, Ctrl+S)
-    const [sluby, ustawSluby] = React.useState<Record<string, ZmianaRodziny>>({})
-    // numer ostatniej zmiany i numer zmiany objętej ostatnim zapisem – pisanie w trakcie zapisu nie ginie
-    const zmiana = React.useRef(0)
-    const zapisana = React.useRef(0)
-    const zmianaOsoby = React.useRef(0)
-    const zapisanaOsoba = React.useRef(0)
-    const trwaZapis = React.useRef<Promise<boolean> | null>(null)
-
-    const wczytaj = React.useCallback(async () => {
-        const r = await fetch(`/api/keystatic/osoby/${id}`).catch(() => null)
-        if (!r?.ok) { ustawMsg(!r ? 'Nie udało się połączyć z serwerem.' : r.status === 404 ? 'Nie ma takiej osoby.' : r.status === 401 ? 'Brak dostępu (hasło panelu).' : 'Nie udało się wczytać.'); return }
-        const d = (await r.json()) as Dane
-        ustawDane(d)
-        // pola formularza podmieniamy tylko wtedy, gdy nie ma w nich niezapisanych zmian
-        if (zmiana.current === zapisana.current) { ustawO(d.osoba); ustawSluby({}); ustawBrudne(false) }
-    }, [id])
-    React.useEffect(() => { wczytaj(); fetch('/api/keystatic/osoby').then((r) => r.json()).then((d) => ustawMiejsca(d.miejsca ?? [])).catch(() => {}) }, [wczytaj])
-
-    const zmien = (zm: Partial<Osoba>) => { zmiana.current++; zmianaOsoby.current++; ustawO((x) => (x ? { ...x, ...zm } : x)); ustawBrudne(true) }
-    const zmienSlub = (f: Rodzina, zdarzenia: Zdarzenie[]) => {
-        const nr = ++zmiana.current
-        ustawSluby((s) => ({ ...s, [f.id]: { zdarzenia, wersja: s[f.id]?.wersja ?? f.wersja, nr } }))
-        ustawBrudne(true)
-    }
-    /** Zapis osoby i ślubów; true – zapisane (albo nie było czego), false – nic nie zapisano, zmiany zostają w polach. */
-    const zapisz = React.useCallback((): Promise<boolean> => {
-        if (trwaZapis.current) return trwaZapis.current
-        if (!o || zmiana.current === zapisana.current) return Promise.resolve(true)
-        const nr = zmiana.current, nrOsoby = zmianaOsoby.current
-        const rodziny = Object.entries(sluby).map(([idr, s]) => ({ id: idr, zdarzenia: s.zdarzenia, wersja: s.wersja }))
-        const z = (async () => {
-            const r = await wyslij(`/api/keystatic/osoby/${id}`, { ...(nrOsoby !== zapisanaOsoba.current ? { osoba: o } : {}), rodziny }, 'PUT').catch(() => null)
-            if (!r?.ok) { ustawMsg(r?.j.blad ?? 'Nie zapisano – brak połączenia z serwerem. Zmiany zostają w polach.'); return false }
+    const [materialy, ustawMaterialy] = React.useState<MaterialDoZrodla[] | null>(null)
+    const [noweZrodla, ustawNoweZrodla] = React.useState<Record<string, Zrodlo>>({})
+    const [zrodloKarty, ustawZrodloKarty] = React.useState(false)
+    // Warsztat 25.12 (decyzja 3B): szkic zapisuje się sam, osoba i śluby idą na kartę razem po „zapisz” (Ctrl+S)
+    const e = useEdycja<Edytowane, Wersje>(() => ({
+        wczytaj: async () => {
+            const r = await fetch(`/api/keystatic/osoby/${id}`, { cache: 'no-store' }).catch(() => null)
+            if (!r?.ok) return { ok: false, blad: !r ? 'Nie udało się połączyć z serwerem.' : r.status === 404 ? 'Nie ma takiej osoby.' : r.status === 401 ? 'Brak dostępu (hasło panelu).' : 'Nie udało się wczytać.' }
+            const d = (await r.json()) as Dane
+            ustawDane(d)
+            return { ok: true, ...edytowane(d.osoba, d.malzenstwa.map((m) => m.rodzina)), zapisano: d.osoba.zmieniono ?? null }
+        },
+        zapisz: async (n, baza, wersja) => {
+            const rodziny = Object.entries(n.sluby).filter(([k, z]) => !rowne(z, baza.sluby[k])).map(([k, zdarzenia]) => ({ id: k, zdarzenia, wersja: wersja.rodziny[k] ?? 0 }))
+            const r = await wyslij(`/api/keystatic/osoby/${id}`, { ...(rowne(n.osoba, baza.osoba) ? {} : { osoba: { ...n.osoba, id, wersja: wersja.osoba } }), rodziny }, 'PUT').catch(() => null)
+            if (!r?.ok) return { ok: false, konflikt: r?.status === 409, blad: r?.j.blad ?? 'brak połączenia z serwerem.' }
+            // stan po zapisie prosto z serwera (ostrzeżenia, lata, widoczność „auto”)
+            const s = await fetch(`/api/keystatic/osoby/${id}`, { cache: 'no-store' }).then((x) => (x.ok ? (x.json() as Promise<Dane>) : null)).catch(() => null)
+            if (s) { ustawDane(s); return { ok: true, ...edytowane(s.osoba, s.malzenstwa.map((m) => m.rodzina)) } }
             const w = r.j as unknown as { osoba: Osoba; rodziny: Rodzina[] }
-            zapisana.current = nr; zapisanaOsoba.current = nrOsoby
-            // nowe wersje od razu, a wpisane w międzyczasie zmiany zostają do następnego zapisu
-            ustawO((x) => (x ? { ...x, wersja: w.osoba.wersja } : x))
-            ustawSluby((s) => Object.fromEntries(Object.entries(s).filter(([, x]) => x.nr > nr).map(([idr, x]) => [idr, { ...x, wersja: w.rodziny.find((f) => f.id === idr)?.wersja ?? x.wersja }])))
-            ustawDane((d) => (d ? { ...d, malzenstwa: d.malzenstwa.map((m) => ({ ...m, rodzina: w.rodziny.find((f) => f.id === m.rodzina.id) ?? m.rodzina })) } : d))
-            ustawBrudne(zmiana.current !== nr)
-            ustawMsg('zapisano'); setTimeout(() => ustawMsg((m) => (m === 'zapisano' ? '' : m)), 1500)
-            await wczytaj()
-            return true
-        })().finally(() => { trwaZapis.current = null })
-        trwaZapis.current = z
-        return z
-    }, [o, sluby, id, wczytaj])
+            return { ok: true, dane: n, wersja: { osoba: w.osoba.wersja, rodziny: { ...wersja.rodziny, ...Object.fromEntries(w.rodziny.map((f) => [f.id, f.wersja])) } } }
+        },
+        szkic: szkicNaSerwerze('osoba', id),
+    }))
     React.useEffect(() => {
-        const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); zapisz() } }
-        const przed = (e: BeforeUnloadEvent) => { if (brudne) e.preventDefault() }
-        window.addEventListener('keydown', k); window.addEventListener('beforeunload', przed)
-        return () => { window.removeEventListener('keydown', k); window.removeEventListener('beforeunload', przed) }
-    }, [zapisz, brudne])
+        fetch('/api/keystatic/osoby').then((r) => r.json()).then((d) => ustawMiejsca(d.miejsca ?? [])).catch(() => {})
+        fetch('/api/keystatic/materialy', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).then((l: MaterialDoZrodla[]) => ustawMaterialy(l)).catch(() => ustawMaterialy([]))
+    }, [])
+    const slowniki: Slowniki = React.useMemo(() => ({
+        zrodla: { ...dane?.zrodla, ...noweZrodla }, materialy, nazwy: Object.fromEntries((materialy ?? []).map((m) => [m.id, m.nazwa])),
+        noweZrodlo: (z) => ustawNoweZrodla((x) => ({ ...x, [z.id]: z })),
+    }), [dane?.zrodla, noweZrodla, materialy])
+    const o = e.dane?.osoba, sluby = e.dane?.sluby ?? {}
 
-    // relacje zmieniają się od razu na serwerze; gdy wcześniejszy zapis pól się nie uda, relacji nie ruszamy i niczego nie wczytujemy
+    const zmien = (zm: Partial<Osoba>, pole = Object.keys(zm).join()) => e.zmien((d) => ({ ...d, osoba: { ...d.osoba, ...zm } }), pole)
+    const zmienZdarzenie = (n: Zdarzenie) => e.zmien((d) => ({ ...d, osoba: { ...d.osoba, zdarzenia: d.osoba.zdarzenia.map((x) => (x.id === n.id ? n : x)) } }), `zdarzenie-${n.id}`)
+    const zmienSlub = (f: Rodzina, zdarzenia: Zdarzenie[]) => e.zmien((d) => ({ ...d, sluby: { ...d.sluby, [f.id]: zdarzenia } }), `slub-${f.id}`)
+
+    // powiązania rodzinne (kto z kim, dzieci) zapisują się od razu; niezapisane zmiany pól zostają w szkicu
     const relacja = async (cialo: Record<string, unknown>) => {
-        if (brudne && !confirm('Masz niezapisane zmiany tej osoby. Zapisać je najpierw?')) return
-        if (!(await zapisz())) return
-        const r = await wyslij('/api/keystatic/osoby/rodzina', cialo)
-        if (!r.ok) ustawMsg(r.j.blad ?? 'błąd')
-        await wczytaj()
+        const r = await wyslij('/api/keystatic/osoby/rodzina', cialo).catch(() => null)
+        ustawMsg(r?.ok ? '' : r?.j.blad ?? 'Brak połączenia z serwerem – powiązania nie zapisano.')
+        await e.odswiez()
     }
     const nowaWRodzinie = async (imiona: string, nazwisko: string, jako: string, rodzina?: string, plec = 'U') => {
-        if (!(await zapisz())) return
-        const r = await wyslij('/api/keystatic/osoby', { akcja: 'nowa', imiona, nazwisko, plec, relacja: { do: id, jako, rodzina } })
-        if (!r.ok) ustawMsg(r.j.blad ?? 'błąd')
-        await wczytaj()
+        const r = await wyslij('/api/keystatic/osoby', { akcja: 'nowa', imiona, nazwisko, plec, relacja: { do: id, jako, rodzina } }).catch(() => null)
+        ustawMsg(r?.ok ? '' : r?.j.blad ?? 'Brak połączenia z serwerem – osoby nie dodano.')
+        await e.odswiez()
     }
 
-    if (!dane || !o) return <p className="pn-szary" role="status">{msg || 'wczytuję…'}</p>
+    if (!dane || !o) return <p className="pn-szary" role="status">{e.blad || 'wczytuję…'}</p>
     const wszyscyBezMnie = dane.wszystkie
     const rodzajeOsoby = (Object.keys(RODZAJE_ZDARZEN) as RodzajZdarzenia[]).filter((r) => r !== 'slub' && r !== 'rozwod')
     const zyje = o.zyje === 'auto' ? dane.zyjeAuto : o.zyje === 'tak'
     const rodzina = dane.rodzice[0]
+    const lata = lataZycia({ ...o, id, wersja: 0 })
+    const wszystkieZrodla = zrodlaKarty(o, Object.values(sluby).flat())
     // PPL-11: ostrzeżenie „czy żyje?” z bieżącego stanu formularza – znika od razu po „nie żyje” albo dodaniu zgonu
     const zycie = dane.wiek != null ? tekstSprawdzeniaZycia(o, dane.wiek, dane.wiekSzacowany) : null
+    const widoczna = o.widocznosc === 'auto' ? dane.widocznoscAuto ?? (zyje ? 'bliscy' : 'publiczne') : o.widocznosc
+    const widocznoscTekst = `${{ publiczne: 'publiczna', bliscy: 'dla bliskich', ja: 'tylko ja' }[widoczna]}${o.widocznosc === 'auto' ? ' według dat' : ''}`
+    const wszystkieZdarzenia = [...o.zdarzenia, ...Object.values(sluby).flat()]
+    const etykietaPola = (s: Sciezka) => s.map((k) => {
+        if (k === 'osoba' || k === 'sluby' || k === 'zdarzenia' || k in sluby) return ''
+        if (!k.startsWith('#')) return POLA[k] ?? k
+        const z = [...wszystkieZdarzenia, ...(e.baza ? [...e.baza.osoba.zdarzenia, ...Object.values(e.baza.sluby).flat()] : [])].find((x) => x.id === k.slice(1))
+        return z ? `zdarzenie: ${nazwaZdarzenia(z)}` : 'zdarzenie'
+    }).filter(Boolean).join(' – ')
+    const wartoscPola = (w: unknown, s: Sciezka): string => {
+        if (s.at(-1) === 'cytaty' && Array.isArray(w)) return (w as Cytat[]).map((c) => { const x = opisCytatu(c, slowniki.zrodla, slowniki.nazwy); return [x.tytul, x.dopisek].filter(Boolean).join(', ') }).join('\n') || '(brak)'
+        if (s.at(-1)?.startsWith('#') && w && typeof w === 'object') { const z = w as Zdarzenie; return [nazwaZdarzenia(z), z.data ? formatujEdtf(z.data) : z.dataTekst, z.miejsce, z.opis].filter(Boolean).join(' · ') }
+        if (s.at(-1) === 'widocznosc') return { auto: 'według dat', publiczne: 'publiczna', bliscy: 'dla bliskich', ja: 'tylko ja' }[String(w)] ?? String(w)
+        return w === undefined || w === null || w === '' ? '(puste)' : typeof w === 'string' ? w : Array.isArray(w) && w.every((x) => typeof x === 'string') ? w.join(', ') : JSON.stringify(w, null, 1)
+    }
     const pole = (etykieta: string, el: React.ReactElement, podp?: string, klasa = '') => {
         const idp = podp ? `podp-${etykieta.replace(/\W+/g, '-')}` : undefined
         return <label className={`pn-pole ${klasa}`.trim()}><span>{etykieta}</span>{idp ? React.cloneElement(el as React.ReactElement<{ 'aria-describedby'?: string }>, { 'aria-describedby': idp }) : el}{podp && <span id={idp} className="pn-podp">{podp}</span>}</label>
@@ -245,20 +237,14 @@ export default function EdytorOsoby({ id }: { id: string }) {
     return (
         <>
             <datalist id="miejsca-strony">{miejsca.map((m) => <option key={m.id} value={m.nazwa} />)}</datalist>
-            <header className="pn-naglowek pn-naglowek-przyklejony">
-                <span className="pn-kol pn-kol-wasko">
-                    <a href="/keystatic/osoby" className="pn-maly">← osoby</a>
-                    <h1>{`${o.imiona} ${o.nazwisko}`.trim() || 'bez imienia'} <span className="pn-szary">· {zyje ? 'żyjąca' : 'nie żyje'}</span></h1>
-                </span>
-                <span className="pn-rzad">
-                    {msg && <span className={msg === 'zapisano' ? 'pn-maly pn-ok' : 'pn-maly pn-blad'} role="status">{msg}</span>}
+            <PasekEdytora e={e} tytul={`${`${o.imiona} ${o.nazwisko}`.trim() || 'bez imienia'}${lata ? ` (${lata})` : ''}`} podtytul={<>osoba · {zyje ? 'żyjąca' : 'nie żyje'} · {widocznoscTekst}</>} wstecz={{ href: '/keystatic/osoby', nazwa: 'osoby' }}
+                etykieta={etykietaPola} wartosc={wartoscPola} wiecej={<>
+                    <a href={`/osoby/${id}`} target="_blank" rel="noreferrer">karta na stronie ↗</a>
                     {dane.biogram
-                        ? <a href={`/keystatic/collection/biogramy/item/${id}`} className="pn-btn">biogram →</a>
-                        : <button type="button" onClick={async () => { const r = await fetch(`/api/keystatic/osoby/${id}/biogram`, { method: 'POST' }); const d = await r.json().catch(() => null); if (d?.adres) location.href = d.adres; else ustawMsg(d?.blad ?? 'nie udało się założyć biogramu') }} className="pn-btn" title="biogram – pokaże się na karcie osoby">napisz biogram →</button>}
-                    <a href={`/osoby/${id}`} target="_blank" rel="noreferrer" className="pn-btn">na stronie ↗</a>
-                    <button type="button" onClick={zapisz} disabled={!brudne} className={brudne ? 'pn-btn pn-btn-gl' : 'pn-btn'}>{brudne ? 'zapisz (Ctrl+S)' : 'zapisane'}</button>
-                </span>
-            </header>
+                        ? <a href={`/keystatic/collection/biogramy/item/${id}`}>biogram</a>
+                        : <button type="button" onClick={async () => { const r = await fetch(`/api/keystatic/osoby/${id}/biogram`, { method: 'POST' }); const d = await r.json().catch(() => null); if (d?.adres) location.href = d.adres; else ustawMsg(d?.blad ?? 'nie udało się założyć biogramu') }}>napisz biogram</button>}
+                </>} />
+            {msg && <div className="pn-kom" role="alert">{msg}</div>}
 
             {(dane.ostrzezenia.length > 0 || zycie) && (
                 <div className="pn-ostrz">
@@ -314,8 +300,8 @@ export default function EdytorOsoby({ id }: { id: string }) {
             <section className="pn-karta" aria-labelledby="zdarzenia-t">
                 <h2 id="zdarzenia-t">zdarzenia</h2>
                 {sortujZdarzenia(o.zdarzenia).map((z) => (
-                    <EdycjaZdarzenia key={z.id} z={z} miejsca={miejsca} zParafii={dane.zParafii[z.id]} wszystkie={wszyscyBezMnie} osoby={dane.osoby} zrodla={dane.zrodla} rodzajeDozwolone={rodzajeOsoby}
-                        zmien={(n) => zmien({ zdarzenia: o.zdarzenia.map((x) => (x.id === z.id ? n : x)) })}
+                    <EdycjaZdarzenia key={z.id} z={z} miejsca={miejsca} zParafii={dane.zParafii[z.id]} wszystkie={wszyscyBezMnie} osoby={dane.osoby} slowniki={slowniki} rodzajeDozwolone={rodzajeOsoby}
+                        zmien={zmienZdarzenie}
                         usun={() => confirm('Usunąć to zdarzenie?') && zmien({ zdarzenia: o.zdarzenia.filter((x) => x.id !== z.id) })} />
                 ))}
                 <div className="pn-rzad">
@@ -328,7 +314,7 @@ export default function EdytorOsoby({ id }: { id: string }) {
             </div>
             <div className="pn-stos">
             <section className="pn-karta" aria-labelledby="rodzice-t">
-                <h2 id="rodzice-t">rodzice</h2>
+                <div className="pn-naglowek"><h2 id="rodzice-t">rodzice</h2><span className="pn-maly">Powiązania rodzinne zapisują się od razu.</span></div>
                 {dane.rodzice.length === 0 && <span className="pn-maly">nie wpisano</span>}
                 {dane.rodzice.map((r) => (
                     <div key={r.rodzina.id} className="pn-rzad">
@@ -348,7 +334,7 @@ export default function EdytorOsoby({ id }: { id: string }) {
             <section className="pn-karta" aria-labelledby="malzenstwa-t">
                 <h2 id="malzenstwa-t">małżeństwa i dzieci</h2>
                 {dane.malzenstwa.map((m) => {
-                    const slub = sluby[m.rodzina.id]?.zdarzenia ?? m.rodzina.zdarzenia
+                    const slub = sluby[m.rodzina.id] ?? m.rodzina.zdarzenia
                     return (
                         <div key={m.rodzina.id} className="pn-kol pn-ramka">
                             <div className="pn-rzad">
@@ -357,7 +343,7 @@ export default function EdytorOsoby({ id }: { id: string }) {
                                 <button type="button" onClick={() => confirm('Wypisać tę osobę z tego małżeństwa?') && relacja({ akcja: 'rozlacz', rodzina: m.rodzina.id, osoba: id })} className="pn-btn pn-btn-maly pn-prawo">odłącz</button>
                             </div>
                             {slub.map((z) => (
-                                <EdycjaZdarzenia key={z.id} z={z} miejsca={miejsca} zParafii={dane.zParafii[z.id]} wszystkie={wszyscyBezMnie} osoby={dane.osoby} zrodla={dane.zrodla} rodzajeDozwolone={['slub', 'rozwod', 'inne']}
+                                <EdycjaZdarzenia key={z.id} z={z} miejsca={miejsca} zParafii={dane.zParafii[z.id]} wszystkie={wszyscyBezMnie} osoby={dane.osoby} slowniki={slowniki} rodzajeDozwolone={['slub', 'rozwod', 'inne']}
                                     zmien={(n) => zmienSlub(m.rodzina, slub.map((x) => (x.id === z.id ? n : x)))}
                                     usun={() => confirm('Usunąć to zdarzenie?') && zmienSlub(m.rodzina, slub.filter((x) => x.id !== z.id))} />
                             ))}
@@ -381,12 +367,20 @@ export default function EdytorOsoby({ id }: { id: string }) {
                 </div>
             </section>
 
-            {o.cytaty?.length ? (
-                <section className="pn-karta" aria-labelledby="zrodla-t">
-                    <h2 id="zrodla-t">źródła osoby</h2>
-                    {o.cytaty.map((c, i) => <Cytat key={i} c={c} zrodla={dane.zrodla} usun={() => zmien({ cytaty: o.cytaty!.filter((_, j) => j !== i) })} />)}
-                </section>
-            ) : null}
+            <section className="pn-karta" aria-labelledby="zrodla-t">
+                <div className="pn-naglowek"><h2 id="zrodla-t">źródła tej osoby</h2><button type="button" className="pn-btn pn-btn-maly" onClick={() => ustawZrodloKarty(true)}>+ źródło</button></div>
+                {wszystkieZrodla.length === 0 && <span className="pn-maly">Nie ma jeszcze źródeł. Dodaj je przy zdarzeniu, którego dotyczą, albo tutaj, jeśli dotyczą całej karty.</span>}
+                {wszystkieZrodla.length > 0 && (
+                    <ul className="pn-lista-zrodel">
+                        {wszystkieZrodla.map(({ cytat, uzyte }, i) => {
+                            const x = opisCytatu(cytat, slowniki.zrodla, slowniki.nazwy)
+                            return <li key={i}><span><b>{x.tytul}</b>{x.dopisek && `, ${x.dopisek}`}</span><span className="pn-maly">{x.material ? 'z naszego archiwum · ' : ''}użyte przy: {uzyte.join(', ')}</span></li>
+                        })}
+                    </ul>
+                )}
+                {(o.cytaty?.length ?? 0) > 0 && <div className="pn-kol"><span className="pn-maly">dotyczą całej karty (kliknij, żeby poprawić):</span><PastylkiZrodel cytaty={o.cytaty} slowniki={slowniki} zmien={(cytaty) => zmien({ cytaty })} tytulOkna="źródło całej karty" /></div>}
+                {zrodloKarty && <DodajZrodlo tytul="źródło całej karty" slowniki={slowniki} onZamknij={() => ustawZrodloKarty(false)} dodaj={(c) => zmien({ cytaty: dodajCytat(o.cytaty, c) })} />}
+            </section>
 
             {o.multimedia?.length ? (
                 <section className="pn-karta" aria-labelledby="multimedia-t">
@@ -407,7 +401,7 @@ export default function EdytorOsoby({ id }: { id: string }) {
             </div>
 
             <section className="pn-naglowek pn-stopka-osoby">
-                <span className="pn-maly">identyfikator: {id}{o.gedcomId && ` · z Ancestry: ${o.gedcomId}`}{o.zmieniono && ` · zmieniono ${new Date(o.zmieniono).toLocaleString('pl-PL')}`}</span>
+                <span className="pn-maly">identyfikator: {id}{o.gedcomId && ` · z Ancestry: ${o.gedcomId}`}{dane.osoba.zmieniono && ` · zmieniono ${new Date(dane.osoba.zmieniono).toLocaleString('pl-PL')}`}</span>
                 <span className="pn-rzad pn-maly" title="krewni tej osoby (przodkowie i ich potomkowie) oraz ich małżonkowie">
                     GEDCOM tylko z rodziną tej osoby:
                     <a href={`/api/keystatic/osoby/eksport?rodzina=${id}&zyjace=ukryte`}>bez żyjących</a>

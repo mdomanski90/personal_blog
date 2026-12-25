@@ -18,10 +18,12 @@ export function Okno({ otwarte, tytul, onZamknij, children, stopka }: {
     React.useEffect(() => {
         const d = ref.current
         if (!d) return
-        const zamknieto = () => { onZamknij(); const p = powrot.current; if (p && document.contains(p)) p.focus() }
+        const zamknieto = () => { const p = powrot.current; powrot.current = null; onZamknij(); if (p && document.contains(p)) p.focus() }
         d.addEventListener('close', zamknieto)
         return () => d.removeEventListener('close', zamknieto)
     }, [onZamknij])
+    // okno zdjęte ze strony bez zamykania (warunkowe wyświetlanie) – fokus też wraca tam, skąd je otwarto
+    React.useEffect(() => () => { const p = powrot.current; powrot.current = null; if (p && document.contains(p)) p.focus() }, [])
     return (
         <dialog ref={ref} className="pn-okno" aria-labelledby={`${id}-t`}>
             <div className="pn-okno-gora">

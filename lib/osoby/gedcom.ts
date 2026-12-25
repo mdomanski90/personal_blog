@@ -3,6 +3,8 @@
 
 import { czyPoprawnaEdtf, parsujEdtf, rokPoczatku, type Punkt } from '../edtf'
 import { normalizuj } from '../tekst'
+import { ADRES_STRONY } from '../strona'
+import { materialCytatu } from './cytaty'
 import {
     chrzestniZOpisu, dopasujChrzestnego, idZNazwy, indeksNazwisk, indeksRelacji, noweIdZdarzenia, obrzadekZTekstu, OBRZADKI, poprawOsobe, poprawRodzine,
     szacowaneLata, ZDARZENIA_Z_OBRZADKIEM, czyZyje, wiekDoSprawdzenia, nazwaOsoby, lataZycia, rokUrodzenia,
@@ -444,12 +446,14 @@ export function eksportujGedcom(d: Drzewo, opcje: OpcjeEksportu): string {
     const cyt = (p: number, c: Cytat[] | undefined) => {
         for (const x of c ?? []) {
             const s = x.zrodlo ? xS.get(x.zrodlo) : undefined
-            if (!s && !x.strona) continue
+            // warsztat 25.12: materiał z naszego archiwum – pełny adres strony; tytułu nie eksportujemy (materiał może być ograniczony)
+            const www = materialCytatu(x) ? `${ADRES_STRONY}${x.www}` : x.www
+            if (!s && !x.strona && !www) continue
             if (s) L.push(`${p} SOUR ${s}`)
-            else L.push(...linieTekstu(p, 'SOUR', x.strona!))
+            else L.push(...linieTekstu(p, 'SOUR', x.strona || 'odniepamieci.pl'))
             if (s && x.strona) L.push(...linieTekstu(p + 1, 'PAGE', x.strona))
             if (x.apid) L.push(`${p + 1} _APID 1,${x.apid}`)
-            if (x.www) L.push(`${p + 1} DATA`, `${p + 2} WWW ${x.www}`)
+            if (www) L.push(`${p + 1} DATA`, `${p + 2} WWW ${www}`)
         }
     }
     const zd = (z: Zdarzenie) => {

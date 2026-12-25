@@ -11,6 +11,7 @@ import { obrzadekZdarzenia, stanOsob } from '@/lib/osoby/dane'
 import { drzewoHtml } from '@/lib/osoby/drzewo'
 import { parametryDrzewa } from '@/lib/osoby/drzewo-adres'
 import { adresAncestry, dopiskiPoMezu, lataZycia, nazwaOsoby, OBRZADKI, RODZAJE_ZDARZEN, rokUrodzenia, rokZgonu, sortujZdarzenia, type Cytat, type Obrzadek, type Zdarzenie } from '@/lib/osoby/model'
+import { bezpiecznyAdres, materialCytatu, nazwaZrodla } from '@/lib/osoby/cytaty'
 import { odmiana } from '@/lib/tekst'
 import { pochowkiOsoby } from '@/lib/plany/serwer'
 import { numerTekst } from '@/lib/plany/numeracja'
@@ -102,16 +103,22 @@ export default async function KartaOsoby({ params, searchParams }: { params: Pro
         if (ob && przebieg[przebieg.length - 1]?.o !== ob.obrzadek) przebieg.push({ o: ob.obrzadek, z, w: ob.wywnioskowany })
     }
     const etykietaZdarzenia = (z: Zdarzenie) => (z.rodzaj === 'inne' ? z.nazwa || 'zdarzenie' : RODZAJE_ZDARZEN[z.rodzaj])
+    const materialyWszystkie = new Map((await materialy(poziom)).map((m) => [m.id, m]))
     // źródła przy zdarzeniach, których dotyczą (te same źródło i strony – raz)
     const zrodlaZ = (cytaty: Cytat[]) => {
-        const m = new Map<string, { tytul: string; strony: Set<string>; linki: Set<string> }>()
+        const m = new Map<string, { tytul: string; adres?: string; strony: Set<string>; linki: Set<string> }>()
         for (const c of cytaty) {
-            const t = (c.zrodlo && s.drzewo.zrodla.get(c.zrodlo)?.tytul) || 'źródło'
-            const w = m.get(t) ?? { tytul: t, strony: new Set(), linki: new Set() }
+            // warsztat 25.12: materiał z naszego archiwum – tytuł i odnośnik tylko, gdy czytelnik może go widzieć; inaczej nic nie pokazujemy
+            const idMat = materialCytatu(c), mat = idMat ? materialyWszystkie.get(idMat) : undefined
+            if (idMat && !mat) continue
+            const z = c.zrodlo ? s.drzewo.zrodla.get(c.zrodlo) : undefined
+            const t = mat?.nazwa ?? nazwaZrodla(z)
+            const w = m.get(t) ?? { tytul: t, adres: mat ? `/archiwum/${mat.id}` : undefined, strony: new Set(), linki: new Set() }
             if (c.strona) w.strony.add(c.strona)
             const a = adresAncestry(c.apid)
             if (a) w.linki.add(a)
-            if (c.www) w.linki.add(c.www)
+            const www = bezpiecznyAdres(c.www)
+            if (www) w.linki.add(www)
             m.set(t, w)
         }
         return [...m.values()]
@@ -119,7 +126,7 @@ export default async function KartaOsoby({ params, searchParams }: { params: Pro
     const wierszeZrodel = [
         ...wszystkie.filter((z) => z.cytaty?.length).map((z) => ({ e: etykietaZdarzenia(z), z: zrodlaZ(z.cytaty!) })),
         ...(o.cytaty?.length ? [{ e: 'osoba', z: zrodlaZ(o.cytaty) }] : []),
-    ]
+    ].filter((w) => w.z.length > 0)
     // VIEW-05: liczba pokoleń i rodzeństwo żyją w adresie (?wstecz=&naprzod=&rodzenstwo=1) – pasek nad drzewem zmienia adres
     const html = drzewoHtml(s, id, { ...parametryDrzewa(sp), wTabeli: true, idFigury: 'drzewo-osoby' }, poziom)
     const tytul = nazwaOsoby(o)
@@ -315,7 +322,7 @@ export default async function KartaOsoby({ params, searchParams }: { params: Pro
                                 <span className="flex flex-col gap-0.5">
                                     {w.z.map((z) => (
                                         <span key={z.tytul}>
-                                            {z.tytul}
+                                            {z.adres ? <Link href={z.adres} className="odn">{z.tytul}</Link> : z.tytul}
                                             {z.strony.size > 0 && <span className="text-[var(--tekst-opis)]"> – {[...z.strony].join('; ')}</span>}
                                             {[...z.linki].map((l, j) => <span key={l}> · <a href={l} target="_blank" rel="noreferrer">{l.includes('ancestry.com') ? 'rekord w Ancestry' : `link ${j + 1}`} ↗</a></span>)}
                                         </span>

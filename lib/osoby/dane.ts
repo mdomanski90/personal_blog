@@ -8,6 +8,7 @@ import {
     type Drzewo, type Obrzadek, type Osoba, type Relacje, type Rodzina, type Zrodlo, type Zdarzenie,
 } from './model'
 import type { PodsumowanieImportu } from './gedcom'
+import { PRZEDROSTEK_ZRODLA } from './cytaty'
 
 const KATALOG = () => path.resolve(/*turbopackIgnore: true*/ process.cwd(), 'content', 'osoby')
 const RODZINY = () => path.join(/*turbopackIgnore: true*/ KATALOG(), '_rodziny')
@@ -130,6 +131,27 @@ export function zapiszOsobeZRodzinami(id: string, z: ZapisRazem): Promise<{ osob
     return zadanie
 }
 
+/** Warsztat 25.12: nowe źródło (książka, akt, strona, relacja) albo poprawka źródła dodanego w panelu. Samo w sobie nigdzie się nie pokazuje. */
+export function zapiszZrodlo(z: Partial<Zrodlo>): Promise<Zrodlo> {
+    const t = (x: unknown, n: number) => String(x ?? '').trim().replace(/\s+/g, ' ').slice(0, n)
+    const zadanie = kolejkaZapisu.then(async () => {
+        await sprawdzBlokade()
+        const tytul = t(z.tytul, 300), autor = t(z.autor, 200), wydawca = t(z.wydawca, 200)
+        if (!tytul) throw new Error('Wpisz tytuł albo opis źródła.')
+        const d = await wczytajDrzewo()
+        const lista = [...d.zrodla.values()]
+        if (z.id && (!z.id.startsWith(PRZEDROSTEK_ZRODLA) || !d.zrodla.has(z.id))) throw new Error('To źródło pochodzi z importu – popraw je w pliku drzewa.')
+        const takie = !z.id && lista.find((x) => x.tytul === tytul && (x.autor ?? '') === autor && (x.wydawca ?? '') === wydawca)
+        if (takie) return takie
+        const nowe: Zrodlo = { ...(z.id ? d.zrodla.get(z.id) : {}), id: z.id ?? `${PRZEDROSTEK_ZRODLA}${Date.now().toString(36)}${randomBytes(2).toString('hex')}`, tytul, autor: autor || undefined, wydawca: wydawca || undefined }
+        await zapiszAtomowo(path.join(/*turbopackIgnore: true*/ KATALOG(), '_zrodla.json'), JSON.stringify(z.id ? lista.map((x) => (x.id === z.id ? nowe : x)) : [...lista, nowe], null, 1))
+        uniewaznij()
+        return nowe
+    })
+    kolejkaZapisu = zadanie.catch(() => undefined)
+    return zadanie
+}
+
 export async function usunRodzine(id: string) {
     if (!ID_RODZINY.test(id)) return
     const kosz = path.join(/*turbopackIgnore: true*/ KATALOG(), '_kosz')
@@ -202,7 +224,10 @@ export function polaczZRecznymi(stare: Drzewo, nowe: Drzewo): { drzewo: Drzewo; 
         if (rodziny.has(id)) { while (rodziny.has(`r${n}`)) n++; id = `r${n}` }
         rodziny.set(id, { ...f, id }); zachowane.rodziny++
     }
-    return { drzewo: { osoby, rodziny, zrodla: nowe.zrodla }, zachowane }
+    // warsztat 25.12: źródła dopisane w panelu zostają (źródła z poprzedniego pliku GEDCOM – zastąpione nowymi)
+    const zrodla = new Map(nowe.zrodla)
+    for (const [idz, z] of stare.zrodla) if (idz.startsWith(PRZEDROSTEK_ZRODLA) && !zrodla.has(idz)) zrodla.set(idz, z)
+    return { drzewo: { osoby, rodziny, zrodla }, zachowane }
 }
 
 /**

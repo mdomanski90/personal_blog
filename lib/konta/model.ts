@@ -249,6 +249,7 @@ export function uprawnieniaTrasy(sciezka: string, metoda: string): Uprawnienie[]
     if (odczyt) return ['panel']
     if (pasuje(/^\/panel\/wyglad$/)) return ['administracja']
     if (pasuje(/^\/panel\/praca$/)) return ['panel'] // własne „przypięte” i „ostatnie”
+    if (pasuje(/^\/panel\/szkic$/)) return ['panel'] // własny szkic; sam zapis pozycji sprawdza dalej uprawnienie działu
     if (pasuje(/^\/(zgloszenia|plany\/zgloszenia|panel\/zgloszenia|panel\/jakosc)$/)) return ['zgloszenia']
     if (pasuje(/^\/panel\/(ksiegi-import|porzadek-tomow|lista|polacz|operacje|historia)$/) || p === '/panel') return ['operacje']
     if (pasuje(/^\/plany(\/|$)/)) return m === 'DELETE' && pasuje(/^\/plany\/[^/]+$/) ? ['plany', 'usuwanie'] : ['plany']

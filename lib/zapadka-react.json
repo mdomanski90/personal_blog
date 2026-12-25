@@ -58,9 +58,6 @@
   "app/keystatic/MenuKonta.tsx": {
    "react-hooks/set-state-in-effect": 1
   },
-  "app/keystatic/osoby/[id]/EdytorOsoby.tsx": {
-   "react-hooks/set-state-in-effect": 1
-  },
   "app/keystatic/osoby/page.tsx": {
    "react-hooks/set-state-in-effect": 1
   },
