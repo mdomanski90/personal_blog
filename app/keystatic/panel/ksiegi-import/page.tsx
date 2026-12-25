@@ -80,7 +80,7 @@ export default function ImportKsiag() {
     return <>
         <header className="pn-kol pn-kol-wasko">
             <h1>import ksiąg metrykalnych</h1>
-            <span className="pn-maly">Zespoły i tomy · CSV / XLSX · zapis do Keystatic jako jedna operacja – z kopią i przyciskiem „cofnij”</span>
+            <span className="pn-maly">Zespoły i tomy · CSV / XLSX · zapis jako jedna operacja – z kopią i przyciskiem „cofnij”</span>
         </header>
         <section className="pn-karta">
             <h2>1. wybierz dane</h2>
@@ -131,7 +131,7 @@ export default function ImportKsiag() {
                     </tr>)}</tbody>
                 </table>
             </div>
-            {parafie.length === 0 && <div className="pn-kom">W panelu nie ma jeszcze parafii/urzędów. Księgi z nieustalonym wytwórcą można zachować i uzupełnić później w Keystatic.</div>}
+            {parafie.length === 0 && <div className="pn-kom">W panelu nie ma jeszcze parafii/urzędów. Księgi z nieustalonym wytwórcą można zachować i uzupełnić później w formularzu.</div>}
             {podglad.wpisy.some((w) => w.kolizje.length) && <label className="pn-rzad pn-rzad-gora"><input type="checkbox" checked={potwierdzDuplikaty} onChange={(e) => ustawPotwierdzDuplikaty(e.target.checked)} /><span>Rozumiem ryzyko duplikatów sygnatur: chcę mimo to utworzyć odrębne księgi. Bezpieczniej poprawić „ksiega_id” na istniejący identyfikator w arkuszu.</span></label>}
             <h2>3. bezpieczny zapis</h2>
             <label className="pn-pole">Jak potraktować księgi, które już istnieją?

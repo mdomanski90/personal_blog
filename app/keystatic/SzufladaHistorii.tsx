@@ -97,7 +97,7 @@ export default function SzufladaHistorii({ adres, otwarta, onZamknij }: { adres:
                 <h2 id="pn-hist-tytul" ref={tytul} tabIndex={-1}>historia{d ? `: ${d.nazwa.replace(/^[^„]*„|”$/g, '')}` : ''}</h2>
                 <button type="button" className="pn-ikona-btn" aria-label="zamknij historię" onClick={zamknij}><X aria-hidden /></button>
             </div>
-            <p className="pn-maly pn-bez-marginesu">Każdy zapis z Keystatic i z panelu zostawia poprzednią wersję (30 dni, potem co tydzień). Przywrócenie to nowy zapis – nic nie ginie.</p>
+            <p className="pn-maly pn-bez-marginesu">Każdy zapis zostawia poprzednią wersję (30 dni, potem co tydzień). Przywrócenie to nowy zapis – nic nie ginie.</p>
             {blad && <p className="pn-kom pn-bez-marginesu" role="alert">{blad}</p>}
             {kom && <p className="pn-info pn-bez-marginesu" role="status">{kom}</p>}
             {!d && !blad && <p className="pn-szary pn-bez-marginesu" role="status">wczytuję…</p>}
@@ -141,7 +141,7 @@ export default function SzufladaHistorii({ adres, otwarta, onZamknij }: { adres:
                 <section className="pn-hist-kosz" aria-labelledby="pn-hist-kosz">
                     <h3 id="pn-hist-kosz">kosz treści</h3>
                     {d.kosz.length ? (
-                        <p className="pn-maly pn-bez-marginesu">Usunięte w Keystatic: {d.kosz.slice(0, 6).map((k, i) => (
+                        <p className="pn-maly pn-bez-marginesu">Usunięte pozycje: {d.kosz.slice(0, 6).map((k, i) => (
                             <React.Fragment key={k.id}>{i > 0 && ' · '}{k.opis} ({temu(k.czas)}) – <button type="button" className="pn-link-btn pn-link-szary" onClick={() => przywrocZKosza(k)}>przywróć</button></React.Fragment>
                         ))}{d.kosz.length > 6 && <> · <a href="/keystatic/panel/system#kosz">cały kosz</a></>}</p>
                     ) : <p className="pn-maly pn-bez-marginesu">pusty – usunięte wpisy tego rodzaju trafią tutaj</p>}

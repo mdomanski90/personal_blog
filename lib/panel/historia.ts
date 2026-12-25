@@ -328,7 +328,7 @@ export async function osHistorii(relC: string, etykiety: Record<string, string>,
     let nastepna = teraz
     for (const w of wersje) {
         const t = await trescWersji(relC, w.id, korzen)
-        wyn.push({ klucz: `k-${w.id}`, zrodlo: 'keystatic', czas: w.czas, opis: 'zapis w Keystatic', zmiany: zmianyPol(plik, t, nastepna, etykiety), mozna: t !== null && t !== teraz, wersja: w.id, ...(w.kto ? { kto: w.kto } : {}), ...(w.administrator ? { administrator: true } : {}) })
+        wyn.push({ klucz: `k-${w.id}`, zrodlo: 'keystatic', czas: w.czas, opis: 'zapis w formularzu', zmiany: zmianyPol(plik, t, nastepna, etykiety), mozna: t !== null && t !== teraz, wersja: w.id, ...(w.kto ? { kto: w.kto } : {}), ...(w.administrator ? { administrator: true } : {}) })
         nastepna = t
     }
     for (const m of (await listaOperacji(korzen)).slice(0, 200)) {
@@ -349,7 +349,7 @@ export async function przywrocSprzedOperacji(relC: string, opId: string, opcje: 
     const z = m?.zmiany.find((x) => x.plik === relC)
     if (!m || !z) throw new Error('Nie ma takiej operacji dla tego wpisu.')
     const stara = await trescKopiiOperacji(korzen, m.id, z.przed)
-    if (stara === null) throw new Error('Przed tą operacją wpisu nie było – usuń go w Keystatic, jeśli trzeba.')
+    if (stara === null) throw new Error('Przed tą operacją wpisu nie było – usuń go w formularzu, jeśli trzeba.')
     const teraz = await trescBiezaca(relC, korzen)
     if (stara === teraz) throw new Error('Treść jest już taka jak przed tą operacją.')
     if (teraz !== null) await zapiszWersje(korzen, relC, teraz)

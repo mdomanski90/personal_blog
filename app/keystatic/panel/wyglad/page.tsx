@@ -66,8 +66,8 @@ export default function Wyglad() {
             </section>
             <section className="pn-karta">
                 <h2>wstępy stron</h2>
-                <p>Wstępy, tytuły i linki redakcyjne działów można edytować w Keystatic. Dopóki pole pozostaje puste, zachowana jest dotychczasowa treść strony.</p>
-                <a href="/keystatic/singleton/wstepyDzialow" className="pn-btn">edytuj wstępy w Keystatic →</a>
+                <p>Wstępy, tytuły i linki redakcyjne działów edytujesz w osobnym formularzu. Dopóki pole pozostaje puste, zachowana jest dotychczasowa treść strony.</p>
+                <a href="/keystatic/singleton/wstepyDzialow" className="pn-btn">edytuj wstępy →</a>
             </section>
         </div>
     </>

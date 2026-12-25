@@ -99,6 +99,6 @@ export function etykietyPol(relC: string): Record<string, string> {
     if (!w) return {}
     const k = ('singleton' in w ? singletony[w.singleton] : kolekcje[w.kolekcja]) as Konf & { schema?: Record<string, { label?: string }> }
     const wyn: Record<string, string> = {}
-    for (const [pole, f] of Object.entries(k?.schema ?? {})) if (typeof f?.label === 'string') wyn[pole] = f.label.toLocaleLowerCase('pl')
+    for (const [pole, f] of Object.entries(k?.schema ?? {})) if (f?.label) wyn[pole] = f.label.toLocaleLowerCase('pl')
     return wyn
 }

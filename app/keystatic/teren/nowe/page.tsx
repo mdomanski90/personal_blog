@@ -18,7 +18,7 @@ export default function NoweMiejsce() {
     const [poz, ustawPoz] = React.useState<Polozenie | null>(null)
     const [stanPoz, ustawStanPoz] = React.useState<'szukam' | 'jest' | 'brak'>('szukam')
     const [blisko, ustawBlisko] = React.useState('')
-    const [rodzaj, ustawRodzaj] = React.useState('krzyz')
+    const [rodzaj, ustawRodzaj] = React.useState('')
     const [nazwa, ustawNazwa] = React.useState('')
     const [notatka, ustawNotatka] = React.useState('')
     const [kom, ustawKom] = React.useState('')
@@ -88,6 +88,7 @@ export default function NoweMiejsce() {
     const zapisz = async (ev: React.FormEvent) => {
         ev.preventDefault()
         if (!zdjecia.length && !nazwa.trim()) { ustawKom('Dodaj zdjęcie albo wpisz nazwę.'); return }
+        if (!rodzaj) { ustawKom('Wybierz, co to jest – jeśli nie wiesz, wybierz „coś innego”.'); return }
         ustawWTrakcie(true); ustawKom('zapisuję…')
         try {
             let konto = await kontoWTelefonie()
@@ -105,7 +106,7 @@ export default function NoweMiejsce() {
         } catch { ustawKom('Nie udało się zapisać w telefonie – spróbuj jeszcze raz.') } finally { ustawWTrakcie(false) }
     }
     // nowe miejsce = nowe położenie: poprzednie nie zostaje nawet na czas szukania (łatka 25.12 – bez GPS szło do redakcji cudze)
-    const kolejne = () => { ustawId(nowyId()); ustawZdjecia([]); ustawNazwa(''); ustawNotatka(''); ustawZeSzkicu(''); ustawPoz(null); ustawBlisko(''); ustawZapisane(''); szukaj() }
+    const kolejne = () => { ustawId(nowyId()); ustawZdjecia([]); ustawRodzaj(''); ustawNazwa(''); ustawNotatka(''); ustawZeSzkicu(''); ustawPoz(null); ustawBlisko(''); ustawZapisane(''); szukaj() }
     const odrzuc = async () => {
         if (!pusty && !window.confirm('Porzucić to miejsce? Zdjęcia i opis zostaną usunięte z telefonu.')) return
         ustawGotowe(false)
@@ -159,7 +160,7 @@ export default function NoweMiejsce() {
             </section>
             <section className="pn-karta tr-karta" aria-label="opis">
                 <label className="tr-pole">co to jest
-                    <select className="pn-in" value={rodzaj} onChange={(e) => ustawRodzaj(e.target.value)}>{RODZAJE_TERENU.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+                    <select className="pn-in" value={rodzaj} onChange={(e) => ustawRodzaj(e.target.value)}><option value="">wybierz…</option>{RODZAJE_TERENU.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
                 </label>
                 <label className="tr-pole">nazwa (jeśli znasz)
                     <input className="pn-in" value={nazwa} maxLength={120} onChange={(e) => ustawNazwa(e.target.value)} />

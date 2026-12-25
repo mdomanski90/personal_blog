@@ -299,7 +299,7 @@ export default function ObjasnieniaMaterialu() {
                 </div>
                 <span className="pn-rzad">
                     <button type="button" onClick={zapiszTeraz} disabled={zapis.stan === 'ok' || zapis.stan === 'trwa' || zapis.stan === 'konflikt'} className={zapis.stan === 'czeka' || zapis.stan === 'blad' ? 'pn-btn pn-btn-gl' : 'pn-btn'}>{zapis.stan === 'ok' ? 'zapisane' : zapis.stan === 'trwa' ? 'zapisuję…' : 'zapisz teraz (Ctrl+S)'}</button>
-                    <a className="pn-btn" href={`/keystatic/collection/materialy/item/${dane.id}`}>opis w Keystatic →</a>
+                    <a className="pn-btn" href={`/keystatic/collection/materialy/item/${dane.id}`}>opis i dane →</a>
                     <a className="pn-btn" href={`/archiwum/${dane.id}`} target="_blank" rel="noreferrer">na stronie ↗</a>
                     <a className="pn-btn" href={`/archiwum/${dane.id}/objasnienia.json`} target="_blank" rel="noreferrer">W3C JSON ↗</a>
                 </span>

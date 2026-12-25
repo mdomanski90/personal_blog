@@ -76,11 +76,11 @@ export default function Operacje() {
                 </div>
             )}
             {kom && <p className="pn-info pn-bez-marginesu" role="status">{kom}</p>}
-            {b && !b.martwa && <p className="pn-info pn-bez-marginesu" role="status">Trwa: {b.opis}. Zapis w Keystatic poczeka, aż się skończy.</p>}
+            {b && !b.martwa && <p className="pn-info pn-bez-marginesu" role="status">Trwa: {b.opis}. Zapis w formularzach poczeka, aż się skończy.</p>}
             {b?.martwa && przerwane.length === 0 && (
                 <div className="pn-ostrz" role="alert">
                     <div className="pn-kol">
-                        <span>Została blokada po przerwanej operacji ({b.opis}), ale żaden plik nie został zmieniony. Zapis w Keystatic jest wstrzymany, dopóki jej nie zdejmiesz.</span>
+                        <span>Została blokada po przerwanej operacji ({b.opis}), ale żaden plik nie został zmieniony. Zapis w formularzach jest wstrzymany, dopóki jej nie zdejmiesz.</span>
                         <span className="pn-rzad"><button type="button" className="pn-btn" onClick={() => przerwana('odblokuj')}>zdejmij blokadę</button></span>
                     </div>
                 </div>
@@ -88,7 +88,7 @@ export default function Operacje() {
             {przerwane.map((o) => (
                 <div key={o.id} className="pn-ostrz" role="alert">
                     <div className="pn-kol">
-                        <span><b>Przerwana operacja:</b> {o.opis} ({kiedy(o.utworzono)}). Część plików mogła się zapisać; zapis w Keystatic jest wstrzymany do decyzji.</span>
+                        <span><b>Przerwana operacja:</b> {o.opis} ({kiedy(o.utworzono)}). Część plików mogła się zapisać; zapis w formularzach jest wstrzymany do decyzji.</span>
                         <span className="pn-rzad">
                             <button type="button" className="pn-btn" onClick={() => przerwana('dokoncz', o.id)}>dokończ</button>
                             <button type="button" className="pn-btn" onClick={() => przerwana('cofnij-przerwana', o.id)}>cofnij przerwaną</button>

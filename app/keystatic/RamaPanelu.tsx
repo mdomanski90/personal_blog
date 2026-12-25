@@ -5,13 +5,15 @@ import * as React from 'react'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { type LucideIcon, Archive, BookMarked, ChevronDown, ChevronRight, Ellipsis, ExternalLink, FileText, House, Inbox, Languages, Library, ListTodo, Map as IkonaMapy, Menu, Moon, PanelsTopLeft, Pin, PinOff, Search, ShieldCheck, SlidersHorizontal, Sun, Users, Wrench } from 'lucide-react'
-import { aktywna, menuWgUstawien, rodzajWidoku, stronaZAdresuKeystatic, type Ikona, type UstawieniaMenu } from '@/lib/panel/menu'
+import { aktywna, listaZAdresuKeystatic, menuWgUstawien, rodzajWidoku, stronaZAdresuKeystatic, type Ikona, type UstawieniaMenu } from '@/lib/panel/menu'
 import type { RodzajPlanu } from '@/lib/plany/metadane'
 import PaletaPolecen from './PaletaPolecen'
 import SzufladaHistorii from './SzufladaHistorii'
 import MenuKonta, { type KontoRamy } from './MenuKonta'
 import { pozycjaMenuDlaKonta, type Uprawnienie } from '@/lib/konta/model'
 import RamaTerenu from './RamaTerenu'
+import PolskiKeystatic from './PolskiKeystatic'
+import SpisSekcji from './SpisSekcji'
 
 const IKONY: Record<Ikona, LucideIcon> = {
     pulpit: House, zgloszenia: Inbox, opracowanie: ListTodo, tresci: FileText, archiwum: Archive, biblioteka: Library,
@@ -236,7 +238,9 @@ function RamaPelna({ ustawienia, liczbyPlanow, liczbyKolekcji = {}, konto = null
         const klik = (e: MouseEvent) => {
             const a = (e.target as Element | null)?.closest?.('a')
             const h = a?.getAttribute('href')
-            if (h === '/keystatic' || h === '/keystatic/') { e.preventDefault(); e.stopPropagation(); location.assign('/keystatic/panel') }
+            // okruszek nad formularzem prowadzi do tej samej listy, co menu (jedna lista pozycji – łatka spójności 25.12)
+            const cel = h === '/keystatic' || h === '/keystatic/' ? '/keystatic/panel' : h ? listaZAdresuKeystatic(h) : null
+            if (cel && !(e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); e.stopPropagation(); location.assign(cel) }
         }
         document.addEventListener('click', klik, true)
         if (location.pathname === '/keystatic' || location.pathname === '/keystatic/') location.replace('/keystatic/panel')
@@ -273,8 +277,9 @@ function RamaPelna({ ustawienia, liczbyPlanow, liczbyKolekcji = {}, konto = null
     React.useEffect(() => ustawZamontowany(true), [])
     const ciemny = zamontowany && resolvedTheme === 'dark'
     const wlasciwosciMenu = { menu, sciezka, szukane, czeka, plany: liczniki, pokazWszystko, ustawPokazWszystko, rozwiniete, przelaczGrupe, administracja }
-    const pelneMenu = rodzaj === 'panel' && !schowany
-    const kolumnaIkon = rodzaj === 'edytor-planu' || (rodzaj === 'panel' && schowany)
+    // łatka spójności 25.12: formularze Keystatic mają to samo menu, co reszta panelu (jego własne jest schowane w panel.css)
+    const pelneMenu = rodzaj !== 'edytor-planu' && !schowany
+    const kolumnaIkon = rodzaj === 'edytor-planu' || schowany
 
     return (
         <div className={`pn pn-widok-${rodzaj}`} style={{ '--pn-bok-szer': `${szer}px` } as React.CSSProperties /* styl-dynamiczny: szerokość menu ustawiana uchwytem */}>
@@ -318,7 +323,7 @@ function RamaPelna({ ustawienia, liczbyPlanow, liczbyKolekcji = {}, konto = null
                 )}
                 {kolumnaIkon && (
                     <Ikony menu={menu} sciezka={sciezka} szukane={szukane} czeka={czeka} przycisk={
-                        rodzaj === 'panel'
+                        rodzaj !== 'edytor-planu'
                             ? <button ref={przyciskRozwin} type="button" className="pn-ikona-btn" aria-label="rozwiń menu" title="rozwiń menu" aria-expanded={false} onClick={() => zwin(false)}><Menu aria-hidden /></button>
                             : <button type="button" className="pn-ikona-btn" aria-label="pełne menu" title="pełne menu" aria-expanded={szuflada} aria-controls="pn-szuflada" onClick={() => ustawSzuflade((s) => !s)}><Menu aria-hidden /></button>
                     } />
@@ -330,7 +335,12 @@ function RamaPelna({ ustawienia, liczbyPlanow, liczbyKolekcji = {}, konto = null
                     </aside>
                 )}
                 {rodzaj === 'keystatic'
-                    ? <div id="panel-tresc" tabIndex={-1} className="pn-ks">{children}</div>
+                    ? <div className="ks-uklad">
+                        <section aria-label="tytuł strony"><h1 className="pn-ukryte">edycja treści</h1></section>
+                        <PolskiKeystatic />
+                        <SpisSekcji sciezka={sciezka} />
+                        <div id="panel-tresc" tabIndex={-1} className="pn-ks">{children}</div>
+                    </div>
                     : <main id="panel-tresc" tabIndex={-1} className="pn-glowna">
                         {odmowa && <p className="pn-ostrz pn-bez-marginesu" role="alert"><span><b>To wymaga roli administratora.</b> {konto?.mozeAdministrator ? 'Przełącz rolę w menu pod swoim imieniem – potwierdzisz kluczem dostępu.' : 'Poproś administratora.'}</span></p>}
                         {children}

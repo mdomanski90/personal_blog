@@ -216,7 +216,7 @@ export async function uwagiJakosci(): Promise<UwagaJakosci[]> {
         // P6a: klucz bez pozycji na liście (dawniej „:i” – decyzja przeskakiwała na inny wpis, gdy przybył nowy błąd)
         const id = key(kolekcja, x.plik, 'wpis-nieczytelny')
         wynik.push({ id, kolekcja, rekord: x.plik, tytul: x.plik, regula: 'wpis-nieczytelny', opis: `Wpis pominięty na stronie: ${x.powod}`,
-            wskazowka: 'Popraw wpis w Keystatic (identyfikator tylko małe litery bez polskich znaków, cyfry i łącznik; pola z listy). Do tego czasu strona go nie pokazuje – pozostałe pozycje działają normalnie.',
+            wskazowka: 'Popraw wpis w formularzu (identyfikator tylko małe litery bez polskich znaków, cyfry i łącznik; pola z listy). Do tego czasu strona go nie pokazuje – pozostałe pozycje działają normalnie.',
             edytuj: `/keystatic/collection/${kolekcja}`, ...zDecyzji(znajdzDecyzje(stany, [id, key(kolekcja, x.plik, 'wpis-nieczytelny', i)], migracje)) })
     })
     const istnieje = new Map([...wszystkie].map(([k, l]) => [k, new Set(l.map((r) => r.slug))]))

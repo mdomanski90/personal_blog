@@ -143,7 +143,7 @@ export function adresEdycji(sciezka: string): string | null {
     return null
 }
 
-/** Rodzaj widoku ramy: pełne menu (strony panelu), kolumna ikon (edytor planu), menu Keystatic (bez naszego menu bocznego). */
+/** Rodzaj widoku ramy: pełne menu (strony panelu), kolumna ikon (edytor planu), formularz Keystatic (pełne menu panelu, jego własne schowane). */
 export function rodzajWidoku(sciezka: string): 'panel' | 'edytor-planu' | 'keystatic' {
     if (/^\/keystatic\/plany\/(?!typy(?:\/|$))[^/]+/.test(sciezka)) return 'edytor-planu'
     if (/^\/keystatic\/(panel|osoby|plany)(\/|$)/.test(sciezka)) return 'panel'
@@ -156,5 +156,14 @@ export function aktywna(href: string, sciezka: string, szukane: string): boolean
     if (q) return sciezka === h && new URLSearchParams(szukane).toString().includes(q)
     if (h === '/keystatic/panel') return sciezka === h
     if (h === '/keystatic/plany') return sciezka === h && !new URLSearchParams(szukane).get('rodzaj')
+    // łatka spójności 25.12: formularz pozycji (/keystatic/collection/<klucz>/…) należy do listy tej kolekcji
+    const lista = /^\/keystatic\/panel\/lista\/(\w+)$/.exec(h)
+    if (lista) { const f = `/keystatic/collection/${lista[1]}`; if (sciezka === f || sciezka.startsWith(f + '/')) return true }
     return sciezka === h || sciezka.startsWith(h + '/')
+}
+
+/** Lista kolekcji w Keystatic → ta sama lista w panelu (menu, okruszek nad formularzem); inne adresy – null. */
+export function listaZAdresuKeystatic(href: string): string | null {
+    const m = /^\/keystatic\/collection\/(\w+)\/?$/.exec(href)
+    return m && MENU.some((g) => g.pozycje.some((p) => p.href === kol(m[1]))) ? kol(m[1]) : null
 }

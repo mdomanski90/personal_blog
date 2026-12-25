@@ -1157,7 +1157,7 @@ function poczatkowyKadr(p: Plan): VB {
 function podpowiedz(n: Narzedzie, ile: number, t: TypElementu | undefined, dop: { pary: { zr: Pkt; cel?: Pkt }[] } | null): string {
     const typ = t ? ` · typ: ${t.nazwa.replace(/ \(.*\)$/, '')}` : ''
     switch (n) {
-        case 'wybierz': return 'kliknij element · Shift+klik / Shift+przeciągnij – kilka · przeciągnij tło – przesuń widok · kółko – przybliż · Tab – następny grób w rzędzie'
+        case 'wybierz': return typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches ? 'dotknij elementu · przeciągnij tło – przesuń widok · + i − – przybliż' : 'kliknij element · Shift+klik / Shift+przeciągnij – kilka · przeciągnij tło – przesuń widok · kółko – przybliż · Tab – następny grób w rzędzie'
         case 'stempel': return `stempel: każde kliknięcie stawia kopię wzoru – obok sąsiedniego grobu przyciąga się w rzędzie albo rząd dalej · Alt – bez przyciągania · Esc kończy${typ}`
         case 'punkt': return `kliknij, żeby postawić znak${typ}`
         case 'prostokat': return `przeciągnij od narożnika do narożnika albo kliknij (rozmiar jak sąsiednie)${typ}`
@@ -1780,7 +1780,7 @@ const CSS = `
 .ed-in{font:inherit;font-size:13px;height:32px;padding:0 8px;border:1px solid var(--pn-linia);border-radius:6px;background:var(--pn-pole);color:var(--pn-tekst);min-width:0;width:100%;box-sizing:border-box}
 textarea.ed-in{height:auto;padding:6px 8px;resize:vertical}
 .ed-glowna{flex:1;min-height:0;display:grid}
-.ed-paleta{border-right:1px solid var(--pn-linia);background:var(--pn-menu);overflow:auto;padding:8px;display:flex;flex-direction:column;gap:8px}
+.ed-paleta>.ed-btn{flex:none;justify-content:center}.ed-paleta{border-right:1px solid var(--pn-linia);background:var(--pn-menu);overflow:auto;padding:8px;display:flex;flex-direction:column;gap:8px}
 .ed-grupa{display:flex;flex-direction:column;gap:1px}
 .ed-gt{font-size:12.5px;font-weight:600;color:var(--pn-szary);margin-top:4px}
 .ed-gt-przycisk{font:600 12.5px/1.3 var(--pn-font);background:none;border:0;padding:4px 2px;text-align:left;cursor:pointer;display:flex;gap:6px;align-items:baseline;color:var(--pn-tekst)}
@@ -1793,8 +1793,8 @@ textarea.ed-in{height:auto;padding:6px 8px;resize:vertical}
 .ed-mapa{position:relative;min-width:0;min-height:0;touch-action:none;background:var(--pn-tlo)}
 .ed-mapa svg{width:100%;height:100%;display:block;user-select:none}
 .ed-panel{border-left:1px solid var(--pn-linia);background:var(--pn-karta);overflow:auto;display:flex;flex-direction:column}
-.ed-zakl{display:flex;gap:2px;margin:8px;padding:2px;border-radius:8px;background:var(--pn-tor);position:sticky;top:8px;z-index:1}
-.ed-zakl button{flex:1 1 auto;justify-content:center;height:28px;padding:0 8px;font-size:12.5px;border:0;background:none}
+.ed-zakl{display:flex;flex-wrap:wrap;gap:2px;margin:8px;padding:2px;border-radius:8px;background:var(--pn-tor);position:sticky;top:8px;z-index:1}
+.ed-zakl button{flex:1 1 auto;justify-content:center;height:28px;padding:0 5px;font-size:12.5px;border:0;background:none}
 .ed-zakl button[aria-pressed=true]{background:var(--pn-seg);font-weight:600;box-shadow:0 1px 2px var(--pn-cien),0 0 0 .5px var(--pn-obwodka)}
 .ed-sekcja{display:flex;flex-direction:column;gap:8px;padding:10px 12px}
 .ed-ramka-sek{border:1px solid var(--pn-linia);border-radius:10px;margin:4px 12px;background:var(--pn-pole)}
@@ -1848,6 +1848,6 @@ p.ed-maly,span.ed-maly{cursor:default}
 .ed-link{border:0;background:none;padding:0;font:inherit;color:var(--pn-akcent);cursor:pointer;text-decoration:underline}
 .ed-kopia{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;background:var(--pn-pole);border:1px solid var(--pn-linia);color:var(--pn-tekst);padding:2px 8px;border-radius:6px}
 .ed-zapis-blad,.ed-zapis-konflikt,.ed-zapis-odrzucony{color:var(--pn-blad)}.ed-zapis-ok{color:var(--pn-ok)}
-@media (max-width:900px){.ed-uchwyt{display:none}.ed-glowna{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(55vh,1fr) auto}.ed-paleta{border-right:0;border-bottom:1px solid var(--pn-linia);max-height:30vh}.ed-panel{border-left:0;border-top:1px solid var(--pn-linia);max-height:45vh}}
+@media (max-width:900px){.ed-uchwyt{display:none}.ed-glowna{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(55vh,1fr) auto}.ed-paleta>.ed-btn{flex:none;justify-content:center}.ed-paleta{border-right:0;border-bottom:1px solid var(--pn-linia);max-height:30vh}.ed-panel{border-left:0;border-top:1px solid var(--pn-linia);max-height:45vh}}
 .ed-pasek-teren .ed-nie-teren{display:none!important}.ed-pasek:not(.ed-tryb-rysuj) .ed-tylko-rysuj{display:none!important}@media (max-width:900px){.ed-glowna-teren{grid-template-rows:minmax(64vh,1fr) auto!important}.ed-glowna-teren .ed-panel{max-height:32vh}.ed-teren{left:4px;right:4px;bottom:4px;padding:6px;gap:4px}}@media (pointer:coarse){.ed-btn,.ed-seg button,.ed-zakl button,.ed-akcje button,.ed-in{height:44px}.ed-uch{stroke-width:3}}
 `

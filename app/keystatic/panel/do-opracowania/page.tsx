@@ -131,7 +131,7 @@ export default function DoOpracowania() {
                             <button className="pn-btn" type="button" disabled={pos <= 0} onClick={() => przejdz(pos - 1)}>← poprzednie</button>
                             <button className="pn-btn" type="button" disabled={pos >= wynik.length - 1} onClick={() => przejdz(pos + 1)}>następne →</button>
                         </div>
-                        <p className="pn-maly pn-bez-marginesu">Po zapisaniu poprawek w Keystatic kliknij „sprawdź ponownie”. Zniknie tylko ostrzeżenie, którego przyczyna została usunięta.</p>
+                        <p className="pn-maly pn-bez-marginesu">Po zapisaniu poprawek kliknij „sprawdź ponownie”. Zniknie tylko ostrzeżenie, którego przyczyna została usunięta.</p>
                     </> : <p className="pn-maly pn-bez-marginesu">Brak wybranej pozycji.</p>}
                 </section>
             </div>

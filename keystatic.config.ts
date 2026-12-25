@@ -6,6 +6,7 @@ import { NAZWY_OBIEKTOW, WYZNANIA } from './lib/tarcze';
 import { RODZAJE_MATERIALOW } from './lib/materialy';
 import { ADRES_PLIKOW, KATALOG_PLIKOW } from './lib/pliki';
 import { MENU, pozycjeDoUstawien, STRONA_PUBLICZNA } from './lib/panel/menu';
+import { zSekcjami } from './lib/panel/sekcje';
 import { WYZNANIA_PARAFII, RODZAJE_KSIAG, DOSTEP_KSIAG } from './lib/ksiegi';
 import { WyborMaterialu } from './app/keystatic/WyborMaterialu';
 import { WyborOsob, WyborOsoby } from './app/keystatic/WyborOsob';
@@ -287,7 +288,14 @@ const konfiguracja = config({
       path: 'content/miejsca/*',
       format: { contentField: 'description' },
       columns: ['title', 'type'],
-      schema: {
+      schema: zSekcjami({
+        'podstawowe': ['title', 'type', 'isPartOf', 'visibility'],
+        'opis i historia': ['intro', 'description', 'descriptionSource', 'sources', 'nameOrigin', 'nameOriginSource'],
+        'położenie': ['coordinates', 'approximate', 'sameAs'],
+        'wyznania i parafie': ['religions', 'religionsEqual', 'religionsOverTime', 'parishes'],
+        'inne nazwy': ['alternative', 'inflections'],
+        'publikacja i notatki': ['dateSubmitted', 'onHomepage', 'reportedBy', 'contributeHide', 'note'],
+      }, {
         title: nazwaIIdentyfikator('Nazwa'),
         alternative: inneNazwy(),
         inflections: formyOdmiany(),
@@ -374,7 +382,7 @@ const konfiguracja = config({
         reportedBy: zglosil(),
         intro: fields.text({ label: 'Wstęp', description: 'Krótki tekst nad tabelą karty (2–3 zdania, pisany ręcznie). Puste – nad tabelą nic się nie pokazuje (karta nie skraca już historii).', multiline: true, validation: { length: { max: 600 } } }),
         description: opisMarkdoc('Historia i opis', 'miejsca'),
-      },
+      }),
     }),
     tematy: collection({
       label: 'Leksykon',
@@ -382,7 +390,12 @@ const konfiguracja = config({
       path: 'content/tematy/*',
       format: { contentField: 'description' },
       columns: ['title', 'temporal'],
-      schema: {
+      schema: zSekcjami({
+        'podstawowe': ['title', 'type', 'temporal', 'visibility', 'spatial'],
+        'opis': ['description', 'sources'],
+        'inne nazwy': ['alternative', 'inflections'],
+        'publikacja i notatki': ['dateSubmitted', 'onHomepage', 'reportedBy', 'note'],
+      }, {
         title: nazwaIIdentyfikator('Nazwa'),
         alternative: inneNazwy(),
         inflections: formyOdmiany(),
@@ -404,7 +417,7 @@ const konfiguracja = config({
         onHomepage: naGlownej(),
         sources: zrodlaKarty(),
         description: opisMarkdoc('Opis', 'tematy'),
-      },
+      }),
     }),
     obiekty: collection({
       label: 'Obiekty w terenie',
@@ -412,7 +425,14 @@ const konfiguracja = config({
       path: 'content/obiekty/*',
       format: { contentField: 'description' },
       columns: ['title', 'type'],
-      schema: {
+      schema: zSekcjami({
+        'podstawowe': ['title', 'type', 'visibility', 'spatial', 'spatialAlso'],
+        'położenie i czas': ['coordinates', 'approximate', 'temporal', 'exists'],
+        'fotografie': ['photos'],
+        'opis i historia': ['description', 'sources'],
+        'nazwy i powiązania': ['alternative', 'institutions'],
+        'publikacja i notatki': ['dateSubmitted', 'onHomepage', 'reportedBy', 'contributeHide', 'note'],
+      }, {
         title: nazwaIIdentyfikatorObiektu(),
         alternative: inneNazwy(),
         type: fields.select({
@@ -472,7 +492,7 @@ const konfiguracja = config({
         onHomepage: naGlownej(),
         sources: zrodlaKarty(),
         description: opisMarkdoc('Opis i historia', 'obiekty'),
-      },
+      }),
     }),
     materialy: collection({
       label: 'Materiały (archiwum)',
@@ -480,7 +500,13 @@ const konfiguracja = config({
       path: 'content/materialy/*',
       format: { contentField: 'description' },
       columns: ['title', 'type', 'temporal'],
-      schema: {
+      schema: zSekcjami({
+        'podstawowe': ['title', 'type', 'temporal', 'visibility', 'language', 'file'],
+        'opis i tekst': ['description', 'transcription'],
+        'powiązania': ['spatial', 'subject', 'relation', 'collections', 'institutions', 'peopleIds', 'mapPoints'],
+        'pochodzenie i prawa': ['creator', 'provenance', 'contributor', 'repository', 'identifier', 'rights', 'source', 'credit', 'sources'],
+        'publikacja i notatki': ['dateSubmitted', 'onHomepage', 'focus', 'reportedBy', 'contributeHide', 'note'],
+      }, {
         title: nazwaIIdentyfikator('Tytuł'),
         type: fields.select({
           label: 'Rodzaj',
@@ -538,13 +564,19 @@ const konfiguracja = config({
         onHomepage: naGlownej(),
         sources: zrodlaKarty(),
         description: opisMarkdoc('Opis, transkrypcja, tłumaczenie', 'materialy'),
-      },
+      }),
     }),
     // PACZKA5_2026: zbiory i publikacje są oddzielnymi bytami (nie tematami i nie księgami).
     zbiory: collection({
       label: 'Zbiory i kolekcje', slugField: 'title', path: 'content/zbiory/*',
       format: { contentField: 'description' }, columns: ['title'],
-      schema: {
+      schema: zSekcjami({
+        'podstawowe': ['title', 'visibility'],
+        'opis': ['description', 'sources'],
+        'pochodzenie i prawa': ['provenance', 'rights'],
+        'mapa': ['mapPoints'],
+        'notatki': ['reportedBy', 'note'],
+      }, {
         title: nazwaIIdentyfikator('Nazwa zbioru'),
         provenance: fields.text({ label: 'Pochodzenie / przekazał(a)', multiline: true }),
         rights: fields.text({ label: 'Prawa do zbioru' }),
@@ -563,12 +595,17 @@ const konfiguracja = config({
         reportedBy: zglosil(),
         visibility: widocznosc(), sources: zrodlaKarty(), note: notatka(),
         description: opisMarkdoc('Opis zbioru', 'zbiory'),
-      },
+      }),
     }),
     publikacje: collection({
       label: 'Publikacje i opracowania', slugField: 'title', path: 'content/publikacje/*',
       columns: ['title', 'type'],
-      schema: {
+      schema: zSekcjami({
+        'podstawowe': ['title', 'type', 'visibility', 'creator', 'year'],
+        'wydanie': ['publisher', 'identifier', 'url'],
+        'opis i powiązania': ['description', 'spatial', 'subject'],
+        'notatki': ['reportedBy', 'note'],
+      }, {
         title: nazwaIIdentyfikator('Tytuł publikacji'),
         type: fields.select({ label: 'Rodzaj', options: [
           { label: 'książka', value: 'ksiazka' }, { label: 'artykuł', value: 'artykul' },
@@ -585,14 +622,19 @@ const konfiguracja = config({
         reportedBy: zglosil(),
         visibility: widocznosc(), note: notatka(),
         description: fields.text({ label: 'Opis bibliograficzny', multiline: true }),
-      },
+      }),
     }),
     parafie: collection({
       label: 'Parafie i urzędy',
       slugField: 'title',
       path: 'content/parafie/*',
       columns: ['title', 'religion'],
-      schema: {
+      schema: zSekcjami({
+        'podstawowe': ['title', 'religion', 'seat', 'temporal', 'diocese', 'sameAs'],
+        'opis': ['description', 'sources'],
+        'osoby': ['people'],
+        'notatki': ['reportedBy', 'note'],
+      }, {
         title: nazwaIIdentyfikator('Nazwa'),
         religion: fields.select({
           label: 'Wyznanie',
@@ -617,14 +659,19 @@ const konfiguracja = config({
         sources: zrodlaKarty(),
         reportedBy: zglosil(),
         note: notatka(),
-      },
+      }),
     }),
     hasla: collection({
       label: 'Słownik (pojęcia i gwara)',
       slugField: 'title',
       path: 'content/hasla/*',
       columns: ['title', 'kind'],
-      schema: {
+      schema: zSekcjami({
+        'podstawowe': ['title', 'kind', 'visibility', 'meaning'],
+        'użycie i pochodzenie': ['example', 'etymology', 'source'],
+        'formy i powiązania': ['variants', 'occurrence', 'seeAlso'],
+        'opracowanie i notatki': ['contributor', 'contributed', 'reportedBy', 'note'],
+      }, {
         title: nazwaIIdentyfikator('Hasło'),
         kind: fields.select({
           label: 'Rodzaj',
@@ -650,7 +697,7 @@ const konfiguracja = config({
         reportedBy: zglosil(),
         visibility: widocznosc(),
         note: notatka(),
-      },
+      }),
     }),
     biogramy: collection({
       label: 'Osoby – biogramy',
@@ -693,7 +740,14 @@ const konfiguracja = config({
       slugField: 'title',
       path: 'content/ksiegi/*',
       columns: ['title', 'years'],
-      schema: {
+      schema: zSekcjami({
+        'podstawowe': ['title', 'types', 'visibility', 'years', 'gaps'],
+        'czego dotyczy': ['parish', 'relatedParishes', 'relatedReligions', 'spatial'],
+        'gdzie przechowywana': ['fonds', 'repository', 'identifier', 'language'],
+        'skany i indeks': ['access', 'scans', 'index'],
+        'jednostki (tomy)': ['volumes'],
+        'notatki': ['note'],
+      }, {
         title: nazwaIIdentyfikator('Nazwa (np. Olszanka unicka – urodzenia 1826–1875)'),
         fonds: fields.relationship({ label: 'Zespół archiwalny (opcjonalnie)', collection: 'zespoly', description: 'Jeden zespół może zawierać wiele ksiąg; brak przypisania nie usuwa dotychczasowej sygnatury.' }),
         parish: fields.relationship({ label: 'Instytucja główna / wytwórca (gdy wiadomo)', collection: 'parafie' }),
@@ -752,7 +806,7 @@ const konfiguracja = config({
         index: fields.url({ label: 'Indeks', description: 'Np. Geneteka.' }),
         visibility: widocznosc(),
         note: notatka(),
-      },
+      }),
     }),
   },
   singletons: {
@@ -817,7 +871,7 @@ const konfiguracja = config({
         wstep: fields.text({ label: 'Wstęp (opcjonalny)', multiline: true }),
         linkTekst: fields.text({ label: 'Podpis linku redakcyjnego' }),
         linkAdres: fields.text({ label: 'Adres linku (/ścieżka albo https://...)' }),
-      }, { label: nazwa })])),
+      }, { label: nazwa, layout: [12, 12, 6, 6] })])),
     }),
     stronaGlowna: singleton({
       label: 'Strona główna',

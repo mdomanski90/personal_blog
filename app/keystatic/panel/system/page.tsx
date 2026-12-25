@@ -140,7 +140,7 @@ export default function System() {
 
                     <section className="pn-karta" aria-labelledby="kosz">
                         <h2 id="kosz">kosz{d && d.kosz.length > 0 && <span className="pn-szary"> · {d.kosz.length}</span>}</h2>
-                        <span className="pn-maly">Usunięte plany, osoby, wpisy z Keystatic i zgłoszenia leżą tu, dopóki ich nie przywrócisz albo nie usuniesz na stałe. Podkłady, zdjęcia i inne pliki – przez 30 dni.</span>
+                        <span className="pn-maly">Usunięte plany, osoby, wpisy i zgłoszenia leżą tu, dopóki ich nie przywrócisz albo nie usuniesz na stałe. Podkłady, zdjęcia i inne pliki – przez 30 dni.</span>
                         {d && d.kosz.length === 0 && <span className="pn-szary">pusty</span>}
                         <ul className="pn-lista pn-lista-kosz">
                             {d?.kosz.slice(0, calyKosz ? undefined : KOSZ_NA_POCZATEK).map((k) => (

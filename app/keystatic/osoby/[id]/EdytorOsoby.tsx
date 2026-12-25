@@ -254,7 +254,7 @@ export default function EdytorOsoby({ id }: { id: string }) {
                     {msg && <span className={msg === 'zapisano' ? 'pn-maly pn-ok' : 'pn-maly pn-blad'} role="status">{msg}</span>}
                     {dane.biogram
                         ? <a href={`/keystatic/collection/biogramy/item/${id}`} className="pn-btn">biogram →</a>
-                        : <button type="button" onClick={async () => { const r = await fetch(`/api/keystatic/osoby/${id}/biogram`, { method: 'POST' }); const d = await r.json().catch(() => null); if (d?.adres) location.href = d.adres; else ustawMsg(d?.blad ?? 'nie udało się założyć biogramu') }} className="pn-btn" title="biogram w Keystatic – pokaże się na karcie osoby">napisz biogram →</button>}
+                        : <button type="button" onClick={async () => { const r = await fetch(`/api/keystatic/osoby/${id}/biogram`, { method: 'POST' }); const d = await r.json().catch(() => null); if (d?.adres) location.href = d.adres; else ustawMsg(d?.blad ?? 'nie udało się założyć biogramu') }} className="pn-btn" title="biogram – pokaże się na karcie osoby">napisz biogram →</button>}
                     <a href={`/osoby/${id}`} target="_blank" rel="noreferrer" className="pn-btn">na stronie ↗</a>
                     <button type="button" onClick={zapisz} disabled={!brudne} className={brudne ? 'pn-btn pn-btn-gl' : 'pn-btn'}>{brudne ? 'zapisz (Ctrl+S)' : 'zapisane'}</button>
                 </span>

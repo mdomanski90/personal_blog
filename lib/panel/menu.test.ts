@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { MENU, NIEUKRYWALNE, adresEdycji, aktywna, menuWgUstawien, migrujUstawieniaMenu, pozycjeDoUstawien, rodzajWidoku, stronaZAdresuKeystatic } from './menu'
+import { MENU, NIEUKRYWALNE, adresEdycji, aktywna, listaZAdresuKeystatic, menuWgUstawien, migrujUstawieniaMenu, pozycjeDoUstawien, rodzajWidoku, stronaZAdresuKeystatic } from './menu'
 
 const hrefy = () => MENU.flatMap((g) => [g.href, ...g.pozycje.map((p) => p.href)]).filter(Boolean) as string[]
 
@@ -106,6 +106,17 @@ test('aktywna pozycja: plany po rodzaju z zapytania, pulpit tylko dokładnie, po
     assert.equal(aktywna('/keystatic/panel', '/keystatic/panel/zgloszenia', ''), false)
     assert.equal(aktywna('/keystatic/panel/zgloszenia', '/keystatic/panel/zgloszenia', ''), true)
     assert.equal(aktywna('/keystatic/collection/posts', '/keystatic/collection/posts/item/x', ''), true)
+    // łatka spójności 25.12: formularz pozycji zaznacza swoją listę w menu
+    assert.equal(aktywna('/keystatic/panel/lista/miejsca', '/keystatic/collection/miejsca/item/x', ''), true)
+    assert.equal(aktywna('/keystatic/panel/lista/miejsca', '/keystatic/collection/miejsca/create', ''), true)
+    assert.equal(aktywna('/keystatic/panel/lista/posts', '/keystatic/collection/miejsca/item/x', ''), false)
+})
+
+test('okruszek nad formularzem prowadzi do listy w panelu; adresy pozycji i nieznane kolekcje bez zmian', () => {
+    assert.equal(listaZAdresuKeystatic('/keystatic/collection/miejsca'), '/keystatic/panel/lista/miejsca')
+    assert.equal(listaZAdresuKeystatic('/keystatic/collection/miejsca/item/x'), null)
+    assert.equal(listaZAdresuKeystatic('/keystatic/collection/miejsca/create'), null)
+    assert.equal(listaZAdresuKeystatic('/keystatic/collection/nieznana'), null)
 })
 
 // Decyzja 22.11 (wariant A): panel ma własną ikonę karty – kapliczka serwisu + wyraźny ołówek w kolorze akcentu panelu

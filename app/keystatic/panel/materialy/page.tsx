@@ -14,15 +14,15 @@ export default function MaterialyPanel() {
             <div className="pn-rzad" style={{ justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <h1>materiały – strony skanów</h1>
-                    <span className="pn-maly">Opis, sygnaturę i transkrypcję wpisujesz w Keystatic; tu wgrywasz skany stron (kilka naraz) i ustalasz ich kolejność.</span>
+                    <span className="pn-maly">Opis, sygnaturę i transkrypcję wpisujesz w opisie materiału; tu wgrywasz skany stron (kilka naraz) i ustalasz ich kolejność.</span>
                 </div>
-                <a className="pn-btn" href="/keystatic/collection/materialy/create">+ nowy materiał w Keystatic</a>
+                <a className="pn-btn" href="/keystatic/collection/materialy/create">+ nowy materiał</a>
             </div>
             {blad && <div className="pn-kom">{blad}</div>}
             <input className="pn-in" placeholder="szukaj materiału…" value={q} onChange={(e) => ustawQ(e.target.value)} style={{ maxWidth: 400 }} />
             <section className="pn-karta">
                 {!dane && !blad && <span className="pn-szary">wczytuję…</span>}
-                {dane && L.length === 0 && <span className="pn-szary">Brak materiałów. Załóż pierwszy w Keystatic („Materiały (archiwum)”), zapisz go i wróć tutaj.</span>}
+                {dane && L.length === 0 && <span className="pn-szary">Brak materiałów. Załóż pierwszy przyciskiem „+ nowy materiał”, zapisz go i wróć tutaj.</span>}
                 <ul className="pn-lista">
                     {L.map((m) => (
                         <li key={m.id} style={{ alignItems: 'center' }}>

@@ -128,10 +128,9 @@ export default function ListaPanelu() {
             <header className="pn-naglowek">
                 <div className="pn-kol pn-kol-wasko">
                     <h1>{d?.nazwa ?? kolekcja} {d && <span className="pn-szary">· {d.wiersze.length}</span>}</h1>
-                    <span className="pn-maly">Zaznacz pozycje, żeby zmienić je razem – przed zapisem zobaczysz skutek, po zapisie możesz cofnąć. Pozycję edytujesz w Keystatic (kliknij nazwę).</span>
+                    <span className="pn-maly">Zaznacz pozycje, żeby zmienić je razem – przed zapisem zobaczysz skutek, po zapisie możesz cofnąć. Kliknij nazwę, żeby edytować pozycję.</span>
                 </div>
                 <span className="pn-rzad">
-                    <a className="pn-btn" href={`/keystatic/collection/${kolekcja}`}>lista w Keystatic</a>
                     <a className="pn-btn pn-btn-gl" href={`/keystatic/collection/${kolekcja}/create`}>+ nowa pozycja</a>
                 </span>
             </header>
@@ -203,7 +202,7 @@ export default function ListaPanelu() {
                             ))}</tbody>
                         </table>
                     </div>
-                    {nieczytelnych > 0 && <span className="pn-maly">Pozycje oznaczone „nieczytelny” strona pomija (zły identyfikator albo wartość spoza listy) – popraw je w Keystatic; zmiany zbiorcze ich nie dotyczą.</span>}
+                    {nieczytelnych > 0 && <span className="pn-maly">Pozycje oznaczone „nieczytelny” strona pomija (zły identyfikator albo wartość spoza listy) – popraw je w formularzu; zmiany zbiorcze ich nie dotyczą.</span>}
                 </>}
             </section>
             <Okno otwarte={!!podglad} tytul="podgląd zmiany" onZamknij={zamknij} stopka={podglad && <>
