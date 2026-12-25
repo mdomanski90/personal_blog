@@ -16,55 +16,82 @@ export default function StronyMaterialu() {
     const [kom, ustawKom] = React.useState('')
     const [wysylanie, ustawWysylanie] = React.useState<{ z: number; n: number } | null>(null)
     const [nad, ustawNad] = React.useState(false)
-    const ciagniety = React.useRef<number | null>(null)
+    const ciagniety = React.useRef<string | null>(null)
     const api = `/api/keystatic/materialy/${id}/strony`
+    // Łatka 25.12 (A3-04): bieżąca lista i jej wersja; zmiany idą na serwer po kolei, każda liczona od najnowszej listy
+    const biezace = React.useRef<{ strony: Strona[]; wersja: string }>({ strony: [], wersja: '' })
+    const kolejka = React.useRef<Promise<unknown>>(Promise.resolve())
+    const [konflikt, ustawKonflikt] = React.useState('')
+    const zablokowane = React.useRef(false)
+    // pola podpisów trzymają własny tekst – po ponownym wczytaniu listy zaczynają od nowa
+    const [wczytanie, ustawWczytanie] = React.useState(0)
 
+    const przyjmij = React.useCallback((j: { strony: Strona[]; wersja: string }) => {
+        biezace.current = { strony: j.strony, wersja: j.wersja }
+        ustawDane((d) => (d ? { ...d, strony: j.strony } : d))
+    }, [])
     const wczytaj = React.useCallback(async () => {
-        const r = await fetch(api, { cache: 'no-store' })
-        const j = await r.json().catch(() => ({}))
-        if (!r.ok) { ustawKom(j.blad ?? (r.status === 401 ? 'Brak hasła panelu – odśwież stronę.' : 'Nie udało się wczytać.')); return }
+        const r = await fetch(api, { cache: 'no-store' }).catch(() => null)
+        const j = r ? await r.json().catch(() => ({})) : {}
+        if (!r?.ok) { ustawKom(j.blad ?? (r?.status === 401 ? 'Brak hasła panelu – odśwież stronę.' : 'Nie udało się wczytać.')); return }
         ustawDane(j)
+        biezace.current = { strony: j.strony, wersja: j.wersja }
+        zablokowane.current = false
+        ustawKonflikt(''); ustawWczytanie((n) => n + 1)
     }, [api])
     React.useEffect(() => { wczytaj() }, [wczytaj])
 
-    const zapisz = async (strony: Strona[]) => {
-        ustawDane((d) => (d ? { ...d, strony } : d))
-        const r = await fetch(api, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ strony: strony.map(({ plik, podpis }) => ({ plik, podpis })) }) })
-        const j = await r.json().catch(() => ({}))
-        if (!r.ok) { ustawKom(j.blad ?? 'Nie udało się zapisać.'); wczytaj(); return }
-        ustawKom('zapisano')
-        ustawDane((d) => (d ? { ...d, strony: j.strony } : d))
+    const poKolei = <T,>(zadanie: () => Promise<T>): Promise<T> => {
+        const z = kolejka.current.then(zadanie)
+        kolejka.current = z.catch(() => undefined)
+        return z
     }
+    const zmien = (zmiana: (strony: Strona[]) => Strona[]) => poKolei(async () => {
+        if (zablokowane.current) return
+        const strony = zmiana(biezace.current.strony)
+        ustawDane((d) => (d ? { ...d, strony } : d))
+        const r = await fetch(api, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ strony: strony.map(({ plik, podpis }) => ({ plik, podpis })), wersja: biezace.current.wersja }) }).catch(() => null)
+        const j = r ? await r.json().catch(() => ({})) : {}
+        if (r?.status === 409) { zablokowane.current = true; ustawKom(''); ustawKonflikt(j.blad); return }
+        if (!r?.ok) { ustawKom(j.blad ?? 'Nie udało się zapisać.'); ustawDane((d) => (d ? { ...d, strony: biezace.current.strony } : d)); return }
+        ustawKom('zapisano')
+        przyjmij(j)
+    })
 
     const wyslij = async (pliki: File[]) => {
         const obrazy = pliki.filter((f) => /^image\//.test(f.type) || /\.(tiff?|jpe?g|png|webp)$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, 'pl', { numeric: true }))
         if (!obrazy.length) { ustawKom('To nie są pliki graficzne (JPG, PNG, WebP, TIFF).'); return }
-        for (let i = 0; i < obrazy.length; i++) {
+        let dodano = 0, blad = ''
+        for (let i = 0; i < obrazy.length && !blad; i++) {
             ustawWysylanie({ z: i + 1, n: obrazy.length })
-            const fd = new FormData()
-            fd.append('plik', obrazy[i])
-            const r = await fetch(api, { method: 'POST', body: fd }).catch(() => null)
-            const j = r ? await r.json().catch(() => ({})) : {}
-            if (!r?.ok) { ustawKom(`„${obrazy[i].name}”: ${j.blad ?? (r?.status === 413 ? 'za duży plik dla serwera' : 'błąd wysyłania')}`); break }
-            ustawDane((d) => (d ? { ...d, strony: j.strony } : d))
+            await poKolei(async () => {
+                if (zablokowane.current) { blad = 'Najpierw wczytaj aktualną listę stron.'; return }
+                const fd = new FormData()
+                fd.append('plik', obrazy[i])
+                const r = await fetch(api, { method: 'POST', body: fd }).catch(() => null)
+                const j = r ? await r.json().catch(() => ({})) : {}
+                if (!r?.ok) { blad = `„${obrazy[i].name}”: ${j.blad ?? (r?.status === 413 ? 'za duży plik dla serwera' : 'błąd wysyłania')}`; return }
+                dodano++
+                przyjmij(j)
+            })
         }
         ustawWysylanie(null)
-        ustawKom(`dodano ${odmiana(obrazy.length, ['stronę', 'strony', 'stron'])} – kolejność według nazw plików, możesz ją zmienić`)
+        const ile = dodano ? `dodano ${odmiana(dodano, ['stronę', 'strony', 'stron'])}` : ''
+        ustawKom(blad ? [blad, ile].filter(Boolean).join(' – ') : `${ile} – kolejność według nazw plików, możesz ją zmienić`)
     }
 
-    const przenies = (z: number, na: number) => {
-        if (!dane || z === na || na < 0 || na >= dane.strony.length) return
-        const s = [...dane.strony]
-        const [x] = s.splice(z, 1)
-        s.splice(na, 0, x)
-        zapisz(s)
+    /** strona `plik` na miejsce strony `cel` */
+    const przenies = (plik: string, cel: string | undefined) => {
+        if (!cel || plik === cel) return
+        zmien((strony) => {
+            const na = strony.findIndex((x) => x.plik === cel), x = strony.find((y) => y.plik === plik)
+            if (na < 0 || !x) return strony
+            const s = strony.filter((y) => y.plik !== plik)
+            s.splice(na, 0, x)
+            return s
+        })
     }
-    const podpisy = React.useRef<Record<string, string>>({})
-    const zapiszPodpis = (i: number, podpis: string) => {
-        if (!dane) return
-        const s = dane.strony.map((x, j) => (j === i ? { ...x, podpis } : x))
-        zapisz(s)
-    }
+    const zapiszPodpis = (plik: string, podpis: string) => zmien((strony) => strony.map((x) => (x.plik === plik ? { ...x, podpis } : x)))
 
     if (!dane) return <>{kom ? <div className="pn-kom">{kom}</div> : <span className="pn-szary">wczytuję…</span>}</>
     const miniatura = (s: Strona) => `${api}?podglad=${encodeURIComponent(s.plik)}`
@@ -84,7 +111,15 @@ export default function StronyMaterialu() {
                 </span>
             </div>
             <UzytyW uzycia={dane.uzycia} />
-            {kom && <div className={kom === 'zapisano' ? 'pn-info' : 'pn-kom'}>{kom}</div>}
+            {kom && <div className={kom === 'zapisano' ? 'pn-info' : 'pn-kom'} role="status">{kom}</div>}
+            {konflikt && (
+                <div className="pn-kom" role="alert">
+                    <div className="pn-kol">
+                        <span>{konflikt} Poniżej widzisz jeszcze swoją wersję – skopiuj podpisy, które chcesz zachować, i wczytaj aktualną listę.</span>
+                        <button type="button" className="pn-btn pn-btn-maly pn-samo" onClick={wczytaj}>wczytaj aktualną listę</button>
+                    </div>
+                </div>
+            )}
 
             <label
                 className="pn-karta"
@@ -106,27 +141,28 @@ export default function StronyMaterialu() {
                             <div
                                 key={s.plik}
                                 draggable
-                                onDragStart={(e) => { ciagniety.current = i; e.dataTransfer.effectAllowed = 'move' }}
+                                onDragStart={(e) => { ciagniety.current = s.plik; e.dataTransfer.effectAllowed = 'move' }}
                                 onDragOver={(e) => { if (ciagniety.current !== null) e.preventDefault() }}
-                                onDrop={(e) => { e.preventDefault(); if (ciagniety.current !== null) przenies(ciagniety.current, i); ciagniety.current = null }}
+                                onDrop={(e) => { e.preventDefault(); if (ciagniety.current !== null) przenies(ciagniety.current, s.plik); ciagniety.current = null }}
                                 style={{ display: 'flex', flexDirection: 'column', gap: 6, border: '1px solid var(--linia)', borderRadius: 8, padding: 8, background: 'var(--karta)', cursor: 'grab' }}
                             >
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                     <b>⋮⋮ s. {i + 1}</b>
                                     <span className="pn-rzad" style={{ gap: 4 }}>
-                                        <button className="pn-btn" style={{ minHeight: 26, padding: '0 8px' }} onClick={() => przenies(i, i - 1)} disabled={i === 0} aria-label="wcześniej">‹</button>
-                                        <button className="pn-btn" style={{ minHeight: 26, padding: '0 8px' }} onClick={() => przenies(i, i + 1)} disabled={i === dane.strony.length - 1} aria-label="później">›</button>
-                                        <button className="pn-btn" style={{ minHeight: 26, padding: '0 8px' }} onClick={() => { if (confirm(`Usunąć stronę ${i + 1}? Plik trafi do kosza materiału na serwerze.`)) zapisz(dane.strony.filter((_, j) => j !== i)) }} aria-label="usuń stronę">✕</button>
+                                        <button className="pn-btn" style={{ minHeight: 26, padding: '0 8px' }} onClick={() => przenies(s.plik, dane.strony[i - 1]?.plik)} disabled={i === 0} aria-label="wcześniej">‹</button>
+                                        <button className="pn-btn" style={{ minHeight: 26, padding: '0 8px' }} onClick={() => przenies(s.plik, dane.strony[i + 1]?.plik)} disabled={i === dane.strony.length - 1} aria-label="później">›</button>
+                                        <button className="pn-btn" style={{ minHeight: 26, padding: '0 8px' }} onClick={() => { if (confirm(`Usunąć stronę ${i + 1}? Plik trafi do kosza materiału na serwerze.`)) zmien((strony) => strony.filter((x) => x.plik !== s.plik)) }} aria-label="usuń stronę">✕</button>
                                     </span>
                                 </div>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img src={miniatura(s)} alt={`strona ${i + 1}`} draggable={false} style={{ width: '100%', aspectRatio: '3 / 4', objectFit: 'contain', background: 'var(--tlo2)', borderRadius: 4 }} />
                                 <input
+                                    key={wczytanie}
                                     className="pn-in"
+                                    aria-label={`podpis strony ${i + 1}`}
                                     placeholder="podpis (opcjonalnie)"
                                     defaultValue={s.podpis ?? ''}
-                                    onChange={(e) => { podpisy.current[s.plik] = e.target.value }}
-                                    onBlur={(e) => { if ((s.podpis ?? '') !== e.target.value) zapiszPodpis(i, e.target.value) }}
+                                    onBlur={(e) => { if ((s.podpis ?? '') !== e.target.value) zapiszPodpis(s.plik, e.target.value) }}
                                     style={{ minHeight: 30 }}
                                 />
                             </div>

@@ -6,7 +6,7 @@ import { brakDostepu } from '@/lib/plany/dane'
 import { poziomPanelu } from '@/lib/konta/straz'
 import { material } from '@/lib/archiwum'
 import { zapiszOstatniMaterial } from '@/lib/panel/praca'
-import { ID_MATERIALU, NAZWA_STRONY, adresStrony, katalogStron, stronyMaterialu, zapiszStrony, type StronaMaterialu } from '@/lib/strony-materialow'
+import { ID_MATERIALU, NAZWA_STRONY, adresStrony, katalogStron, dopiszStrone, stronyMaterialu, wersjaStron, zmienStrony, type StronaMaterialu } from '@/lib/strony-materialow'
 
 // Strony materiału w panelu: lista, dodanie pliku (po jednym na żądanie – panel wysyła kilka po kolei),
 // nowa kolejność / podpisy / usunięcie stron.
@@ -41,7 +41,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         } catch { return new Response('Nie znaleziono', { status: 404 }) }
     }
     const { uzytyW } = await import('@/lib/panel/uzyty-w')
-    return Response.json({ id: r.id, nazwa: r.m!.nazwa, plik: r.m!.plik, widocznosc: r.m!.widocznosc, strony: lista(r.id!), uzycia: await uzytyW(r.id!, poziomPanelu(req)) })
+    return Response.json({ id: r.id, nazwa: r.m!.nazwa, plik: r.m!.plik, widocznosc: r.m!.widocznosc, strony: lista(r.id!), wersja: wersjaStron(r.id!), uzycia: await uzytyW(r.id!, poziomPanelu(req)) })
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -59,28 +59,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const nazwa = `s-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}.${roz}`
     await fs.promises.mkdir(katalogStron(id), { recursive: true })
     await fs.promises.writeFile(path.join(/*turbopackIgnore: true*/ katalogStron(id), nazwa), dane)
-    await zapiszStrony(id, [...stronyMaterialu(id), { plik: nazwa }])
+    await dopiszStrone(id, { plik: nazwa })
     // łatka 21.11: „ostatnio edytowane przez Ciebie” – materiał (strony skanów)
     await zapiszOstatniMaterial(r.m!, 'strony').catch(() => {})
-    return Response.json({ strony: lista(id) })
+    return Response.json({ strony: lista(id), wersja: wersjaStron(id) })
 }
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
     const r = await sprawdz(req, params); if (r.b) return r.b
     const id = r.id!
-    const d = (await req.json().catch(() => null)) as { strony?: StronaMaterialu[] } | null
+    const d = (await req.json().catch(() => null)) as { strony?: StronaMaterialu[]; wersja?: string } | null
     if (!Array.isArray(d?.strony)) return Response.json({ blad: 'brak danych' }, { status: 400 })
-    const obecne = new Set(stronyMaterialu(id).map((s) => s.plik))
-    const nowe = d!.strony.filter((s) => s && NAZWA_STRONY.test(s.plik) && obecne.has(s.plik)).map((s) => ({ plik: s.plik, ...(s.podpis?.trim() ? { podpis: String(s.podpis).trim().slice(0, 200) } : {}) }))
-    // strony usunięte z listy – plik do kosza materiału (pliki-archiwum/strony/<id>/_kosz)
-    const zostaja = new Set(nowe.map((s) => s.plik))
-    for (const p of obecne) {
-        if (zostaja.has(p)) continue
-        await fs.promises.mkdir(path.join(/*turbopackIgnore: true*/ katalogStron(id), '_kosz'), { recursive: true })
-        await fs.promises.rename(path.join(/*turbopackIgnore: true*/ katalogStron(id), p), path.join(/*turbopackIgnore: true*/ katalogStron(id), '_kosz', p)).catch(() => {})
-    }
-    await zapiszStrony(id, nowe)
+    // łatka 25.12 (A3-04): bez wersji (karta sprzed wdrożenia) albo ze starszą listą – nic nie zmieniamy
+    if (typeof d.wersja !== 'string' || !(await zmienStrony(id, d.strony, d.wersja)).ok)
+        return Response.json({ blad: 'Strony tego materiału zmieniły się w innym oknie albo u innej osoby. Nic nie zapisano.' }, { status: 409 })
     // łatka 21.11: „ostatnio edytowane przez Ciebie” – materiał (strony skanów)
     await zapiszOstatniMaterial(r.m!, 'strony').catch(() => {})
-    return Response.json({ strony: lista(id) })
+    return Response.json({ strony: lista(id), wersja: wersjaStron(id) })
 }

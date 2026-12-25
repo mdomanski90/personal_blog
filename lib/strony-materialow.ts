@@ -3,6 +3,7 @@
 // Kolejność i podpisy: content/strony/<materiał>.json – zapisuje je panel (/keystatic/panel/materialy/<id>),
 // Keystatic tych plików nie dotyka.
 
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { ADRES_PLIKOW, KATALOG_PLIKOW } from './pliki'
@@ -36,4 +37,42 @@ export async function zapiszStrony(id: string, strony: StronaMaterialu[]): Promi
     const tmp = `${plikListy(id)}.${process.pid}.tmp`
     await fs.promises.writeFile(tmp, JSON.stringify({ strony }, null, 2) + '\n')
     await fs.promises.rename(tmp, plikListy(id))
+}
+
+/** Wersja listy stron (skrót pliku); brak pliku – pusta. */
+export function wersjaStron(id: string): string {
+    if (!ID_MATERIALU.test(id)) return ''
+    try { return crypto.createHash('sha1').update(fs.readFileSync(/*turbopackIgnore: true*/ plikListy(id))).digest('hex').slice(0, 16) } catch { return '' }
+}
+
+const kolejkaStron = new Map<string, Promise<unknown>>()
+/** Zmiany listy stron jednego materiału idą po kolei – dodanie skanu i zapis podpisu nie nadpisują się nawzajem. */
+function poKolei<T>(id: string, zadanie: () => Promise<T>): Promise<T> {
+    const z = (kolejkaStron.get(id) ?? Promise.resolve()).then(zadanie)
+    kolejkaStron.set(id, z.catch(() => undefined))
+    return z
+}
+
+/** Nowa strona na końcu bieżącej listy (nie wymaga wersji – niczego nie usuwa). */
+export const dopiszStrone = (id: string, strona: StronaMaterialu) => poKolei(id, () => zapiszStrony(id, [...stronyMaterialu(id), strona]))
+
+/**
+ * Łatka 25.12 (audyt nr 3, A3-04 / PNL-16; zasada 2.3): kolejność, podpisy i usunięcie stron tylko na liście, którą panel
+ * wczytał (wersja). Starsza lista – `ok: false` i nic się nie zmienia; wcześniej strony spoza niej szły do kosza.
+ * Pliki stron usuniętych z listy przenosimy do `_kosz` dopiero po zapisaniu nowej listy.
+ */
+export function zmienStrony(id: string, zadane: StronaMaterialu[], wersja: string): Promise<{ ok: boolean }> {
+    return poKolei(id, async () => {
+        if (wersjaStron(id) !== wersja) return { ok: false }
+        const obecne = new Set(stronyMaterialu(id).map((s) => s.plik))
+        const nowe = zadane.filter((s) => s && NAZWA_STRONY.test(s.plik) && obecne.delete(s.plik)).map((s) => ({ plik: s.plik, ...(s.podpis?.trim() ? { podpis: String(s.podpis).trim().slice(0, 200) } : {}) }))
+        await zapiszStrony(id, nowe)
+        // w `obecne` zostały strony, których nie ma na nowej liście
+        for (const p of obecne) {
+            const kosz = path.join(/*turbopackIgnore: true*/ katalogStron(id), '_kosz')
+            await fs.promises.mkdir(kosz, { recursive: true })
+            await fs.promises.rename(path.join(/*turbopackIgnore: true*/ katalogStron(id), p), path.join(/*turbopackIgnore: true*/ kosz, p)).catch(() => {})
+        }
+        return { ok: true }
+    })
 }
