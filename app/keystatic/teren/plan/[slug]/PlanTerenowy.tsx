@@ -39,7 +39,7 @@ export default function PlanTerenowy({ slug }: { slug: string }) {
     const zmienVb = (f: (v: Vb) => Vb) => ustawVb((v) => (v ? f(v) : v))
     const svg = React.useRef<SVGSVGElement>(null)
     const dotyk = React.useRef(new Map<number, { x: number; y: number }>())
-    const ruch = React.useRef<{ przesunieto: boolean; odleglosc: number } | null>(null)
+    const ruch = React.useRef<{ przesunieto: boolean; odleglosc: number; id: string | null } | null>(null)
     const prefix = React.useId().replace(/:/g, '')
 
     // plan: z sieci (i odświeżenie kopii w telefonie), a bez sieci – kopia pobrana do pracy bez internetu
@@ -102,6 +102,8 @@ export default function PlanTerenowy({ slug }: { slug: string }) {
     const e = wybrany ? plan.elementy.find((x) => x.id === wybrany) ?? null : null
     const pasuje = (x: Element, f: Filtr) => (f === 'bezZdjecia' ? !x.zdjecia?.length : f === 'niesprawdzone' ? etapElementu(x) !== 'sprawdzony' || !!x.zTerenu : f === 'bezNapisu' ? !x.napis?.trim() && !x.ograniczony : true)
     const pokaz = (x: Element) => { const [a, b] = srodek(x.g); zmienVb(([, , w, h]) => [a - w / 2, b - h / 2, w, h]) }
+    /** Niezapisany napis albo notatka: pytanie, zanim przepadnie (inny grób, „anuluj”). */
+    const porzucTekst = () => !pisze || tekst.trim() === (pisze === 'napis' ? (e?.napis ?? '') : '').trim() || window.confirm(pisze === 'napis' ? 'Napis nie jest zapisany. Porzucić go?' : 'Notatka nie jest zapisana. Porzucić ją?')
     const wybierz = (x: Element) => { ustawWybrany(x.id); ustawPisze(null); ustawKom('') }
     const lupa = (k: number) => zmienVb(([x, y, w, h]) => { const nw = Math.min(Math.max(w * k, u * 6), plan.szer * 4), nh = (h * nw) / w; return [x + (w - nw) / 2, y + (h - nh) / 2, nw, nh] })
     const najblizszy = () => {
@@ -147,11 +149,21 @@ export default function PlanTerenowy({ slug }: { slug: string }) {
 
     // ---------- przesuwanie i powiększanie ----------
     const naPlan = (x: number, y: number): Pkt => { const m = svg.current!.getScreenCTM()!.inverse(); return [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f] }
+    /** Grób na całym planie bywa węższy niż palec – bez trafienia wybieramy najbliższy w promieniu 22 px (pole dotyku 44 px). */
+    const grobPrzyPalcu = (x: number, y: number): Element | null => {
+        const p = naPlan(x, y), q = naPlan(x + 22, y)
+        let n: Element | null = null, d = Math.hypot(q[0] - p[0], q[1] - p[1])
+        for (const g of groby) { const [a, b] = srodek(g.g), o = Math.hypot(a - p[0], b - p[1]); if (o <= d) { d = o; n = g } }
+        return n
+    }
     const onDown = (ev: React.PointerEvent<SVGSVGElement>) => {
+        // element pod palcem zapamiętany przy dotknięciu: po setPointerCapture zdarzenie pointerup trafia zawsze w <svg> (łatka 25.12 –
+        // dotknięcie grobu niczego nie zaznaczało; ta sama lekcja w PlanInteraktywny)
+        const id = ruch.current ? ruch.current.id : (ev.target as globalThis.Element).closest?.('[data-id]')?.getAttribute('data-id') ?? null
         ev.currentTarget.setPointerCapture(ev.pointerId)
         dotyk.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
         const P = [...dotyk.current.values()]
-        ruch.current = { przesunieto: ruch.current?.przesunieto ?? false, odleglosc: P.length === 2 ? Math.hypot(P[0].x - P[1].x, P[0].y - P[1].y) : 0 }
+        ruch.current = { przesunieto: ruch.current?.przesunieto ?? false, odleglosc: P.length === 2 ? Math.hypot(P[0].x - P[1].x, P[0].y - P[1].y) : 0, id }
     }
     const onMove = (ev: React.PointerEvent<SVGSVGElement>) => {
         const przed = dotyk.current.get(ev.pointerId)
@@ -162,7 +174,7 @@ export default function PlanTerenowy({ slug }: { slug: string }) {
         if (P.length === 2) {
             const o = Math.hypot(P[0].x - P[1].x, P[0].y - P[1].y)
             if (ruch.current.odleglosc > 0 && o > 0) lupa(ruch.current.odleglosc / o)
-            ruch.current = { przesunieto: true, odleglosc: o }
+            ruch.current = { ...ruch.current, przesunieto: true, odleglosc: o }
             return
         }
         if (!ruch.current.przesunieto && Math.hypot(dx, dy) < 4) { dotyk.current.set(ev.pointerId, przed); return }
@@ -173,12 +185,12 @@ export default function PlanTerenowy({ slug }: { slug: string }) {
     const onUp = (ev: React.PointerEvent<SVGSVGElement>) => {
         const byl = dotyk.current.delete(ev.pointerId)
         if (dotyk.current.size > 0 || !byl) return
-        const stuk = !ruch.current?.przesunieto
+        const stuk = ev.type === 'pointerup' && ruch.current && !ruch.current.przesunieto ? ruch.current : null
         ruch.current = null
         if (!stuk) return
-        const id = (ev.target as globalThis.Element).closest?.('[data-id]')?.getAttribute('data-id')
-        const x = id ? plan.elementy.find((q) => q.id === id) : null
-        if (x && typGrobu(typy.get(x.typ))) wybierz(x)
+        const trafiony = stuk.id ? groby.find((q) => q.id === stuk.id) : undefined
+        const x = trafiony ?? grobPrzyPalcu(ev.clientX, ev.clientY)
+        if (x && x.id !== wybrany && porzucTekst()) wybierz(x)
     }
 
     const nr = e ? numery.get(e.id) : null
@@ -230,7 +242,7 @@ export default function PlanTerenowy({ slug }: { slug: string }) {
                         {pisze === 'napis' && e.ograniczony && <span className="pn-maly">Napis na tym grobie widzi tylko redakcja – jeśli go przepiszesz, redakcja porówna obie wersje.</span>}
                         <div className="pn-rzad">
                             <button type="button" className="pn-btn pn-btn-gl" disabled={wTrakcie || (pisze === 'notatka' && !tekst.trim())} onClick={zapiszTekst}>zapisz</button>
-                            <button type="button" className="pn-btn" onClick={() => ustawPisze(null)}>anuluj</button>
+                            <button type="button" className="pn-btn" onClick={() => { if (porzucTekst()) ustawPisze(null) }}>anuluj</button>
                         </div>
                     </div>
                 ) : (

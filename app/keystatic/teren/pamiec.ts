@@ -70,6 +70,9 @@ export async function pobierz(adres: string, opcje?: RequestInit): Promise<Respo
 export async function przypiszKonto(konto: string) {
     await zapisz('inne', { klucz: 'konto', konto })
     for (const p of await wszystkie<PlanWTelefonie>('plany')) if (p.konto !== konto) await usunPlanZTelefonu(p.konto, p.slug)
+    const szkic = await szkicZapisany()
+    if (szkic && !szkic.konto) await zapisz('inne', { ...szkic, konto })
+    else if (szkic && szkic.konto !== konto) await usunSzkicMiejsca()
     powiadom()
 }
 export async function kontoWTelefonie(): Promise<string | null> {
@@ -82,6 +85,20 @@ export async function startZTelefonu<T>(): Promise<{ dane: T; czas: string } | n
     const s = await jeden<{ dane: T; czas: string }>('inne', 'start')
     return s ? { dane: s.dane, czas: s.czas } : null
 }
+
+// ---------- szkic „nowego miejsca” ----------
+// Łatka 25.12: Android potrafi zamknąć kartę w chwili otwarcia aparatu, a przejście na inny ekran czyściło formularz razem ze
+// zdjęciami. Formularz zapisuje się w telefonie na bieżąco i wraca przy następnym otwarciu.
+export type SzkicMiejsca = { konto: string | null; id: string; czas: string; rodzaj: string; nazwa: string; notatka: string; poz: { lat: number; lon: number; dokl: number } | null; zdjecia: Blob[] }
+const szkicZapisany = () => jeden<SzkicMiejsca>('inne', 'szkic-miejsca')
+export async function zapiszSzkicMiejsca(s: Omit<SzkicMiejsca, 'konto' | 'czas'>) { await zapisz('inne', { ...s, klucz: 'szkic-miejsca', konto: await kontoWTelefonie(), czas: new Date().toISOString() }) }
+/** Szkic tej samej osoby, jeszcze niezapisany do kolejki (wtedy byłby drugim wpisem tego samego miejsca). */
+export async function szkicMiejsca(): Promise<SzkicMiejsca | null> {
+    const s = await szkicZapisany()
+    if (!s || s.konto !== await kontoWTelefonie()) return null
+    return (await jeden('kolejka', s.id)) ? null : s
+}
+export const usunSzkicMiejsca = () => usun('inne', 'szkic-miejsca')
 
 // ---------- plany w telefonie ----------
 const klucz = (konto: string, slug: string) => `${konto}|${slug}`
@@ -262,7 +279,7 @@ export async function wyczyscTelefon() {
 
 // ---------- zdjęcie zmniejszone w telefonie ----------
 /** Dłuższy bok najwyżej 2400 px, JPEG; obraz przerysowany w telefonie nie ma EXIF ani GPS. Gdy się nie da (format) – oryginał. */
-export async function zmniejszZdjecie(f: File): Promise<Blob> {
+export async function zmniejszZdjecie(f: Blob): Promise<Blob> {
     try {
         const bm = await createImageBitmap(f, { imageOrientation: 'from-image' })
         const { szer, wys } = wymiaryPoZmniejszeniu(bm.width, bm.height)

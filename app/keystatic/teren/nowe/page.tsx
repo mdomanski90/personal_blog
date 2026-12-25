@@ -4,16 +4,17 @@
 // P7b-2 (TER-06): zapis przez kolejkę w telefonie – zdjęcia zmniejszone w telefonie, bez sieci wpis czeka; „najbliżej” liczone w telefonie.
 import * as React from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Camera, Images, LocateFixed } from 'lucide-react'
 import { RODZAJE_TERENU, najblizszaMiejscowosc, opisBlisko } from '@/lib/teren/miejsca'
-import { dodajDoKolejki, kolejka, kontoWTelefonie, miejscowosciZTelefonu, pobierz, przypiszKonto, wyslijKolejke, zmniejszZdjecie } from '../pamiec'
-import { nowyId } from '../wspolne'
+import { dodajDoKolejki, kolejka, kontoWTelefonie, miejscowosciZTelefonu, pobierz, przypiszKonto, szkicMiejsca, usunSzkicMiejsca, wyslijKolejke, zapiszSzkicMiejsca, zmniejszZdjecie } from '../pamiec'
+import { kiedy, nowyId } from '../wspolne'
 
 type Polozenie = { lat: number; lon: number; dokl: number }
 
 export default function NoweMiejsce() {
     const [id, ustawId] = React.useState('')
-    const [zdjecia, ustawZdjecia] = React.useState<{ plik: File; adres: string }[]>([])
+    const [zdjecia, ustawZdjecia] = React.useState<{ plik: Blob; adres: string }[]>([])
     const [poz, ustawPoz] = React.useState<Polozenie | null>(null)
     const [stanPoz, ustawStanPoz] = React.useState<'szukam' | 'jest' | 'brak'>('szukam')
     const [blisko, ustawBlisko] = React.useState('')
@@ -23,7 +24,9 @@ export default function NoweMiejsce() {
     const [kom, ustawKom] = React.useState('')
     const [wTrakcie, ustawWTrakcie] = React.useState(false)
     const [zapisane, ustawZapisane] = React.useState<'' | 'wyslane' | 'czeka'>('')
-    React.useEffect(() => ustawId(nowyId()), [])
+    const [zeSzkicu, ustawZeSzkicu] = React.useState('')
+    const [gotowe, ustawGotowe] = React.useState(false)
+    const router = useRouter()
 
     // położenie: przez 20 s zbieramy odczyty i zostawiamy najdokładniejszy
     const szukaj = React.useCallback(() => {
@@ -37,7 +40,30 @@ export default function NoweMiejsce() {
         const t = window.setTimeout(() => navigator.geolocation.clearWatch(w), 20000)
         return () => { window.clearTimeout(t); navigator.geolocation.clearWatch(w) }
     }, [])
-    React.useEffect(() => szukaj(), [szukaj])
+    // start: niezapisany szkic wraca razem ze swoim położeniem (nowe odczytanie mogłoby być już z innego miejsca); bez szkicu – pusto
+    React.useEffect(() => {
+        let zywy = true, stop = () => {}
+        szkicMiejsca().catch(() => null).then((s) => {
+            if (!zywy) return
+            if (s) {
+                ustawId(s.id); ustawRodzaj(s.rodzaj); ustawNazwa(s.nazwa); ustawNotatka(s.notatka); ustawZeSzkicu(s.czas)
+                ustawZdjecia(s.zdjecia.map((plik) => ({ plik, adres: URL.createObjectURL(plik) })))
+            } else ustawId(nowyId())
+            if (s?.poz) { ustawPoz(s.poz); ustawStanPoz('jest') }
+            else if (s && Date.now() - Date.parse(s.czas) > 15 * 60_000) ustawStanPoz('brak')
+            else stop = szukaj()
+            ustawGotowe(true)
+        })
+        return () => { zywy = false; stop() }
+    }, [szukaj])
+    // szkic w telefonie przy każdej zmianie (pół sekundy po ostatniej)
+    const pusty = !zdjecia.length && !nazwa.trim() && !notatka.trim()
+    React.useEffect(() => {
+        if (!gotowe || !id || zapisane || wTrakcie) return
+        if (pusty) { usunSzkicMiejsca().catch(() => {}); return }
+        const t = window.setTimeout(() => { zapiszSzkicMiejsca({ id, rodzaj, nazwa, notatka, poz, zdjecia: zdjecia.map((z) => z.plik) }).catch(() => {}) }, 500)
+        return () => window.clearTimeout(t)
+    }, [gotowe, id, pusty, zapisane, wTrakcie, rodzaj, nazwa, notatka, poz, zdjecia])
     const lat = poz?.lat.toFixed(4), lon = poz?.lon.toFixed(4)
     React.useEffect(() => {
         if (!lat || !lon) return
@@ -73,11 +99,19 @@ export default function NoweMiejsce() {
             const w = await wyslijKolejke()
             const teraz = (await kolejka()).find((p) => p.id === id)
             if (teraz?.stan === 'problem') { ustawKom(`Nie da się zapisać: ${teraz.blad} Wpis został w „do wysłania”.`); return }
+            usunSzkicMiejsca().catch(() => {})
             zdjecia.forEach((z) => URL.revokeObjectURL(z.adres))
             ustawZapisane(w.wyslane.has(id) ? 'wyslane' : 'czeka'); ustawKom('')
         } catch { ustawKom('Nie udało się zapisać w telefonie – spróbuj jeszcze raz.') } finally { ustawWTrakcie(false) }
     }
-    const kolejne = () => { ustawId(nowyId()); ustawZdjecia([]); ustawNazwa(''); ustawNotatka(''); ustawZapisane(''); szukaj() }
+    // nowe miejsce = nowe położenie: poprzednie nie zostaje nawet na czas szukania (łatka 25.12 – bez GPS szło do redakcji cudze)
+    const kolejne = () => { ustawId(nowyId()); ustawZdjecia([]); ustawNazwa(''); ustawNotatka(''); ustawZeSzkicu(''); ustawPoz(null); ustawBlisko(''); ustawZapisane(''); szukaj() }
+    const odrzuc = async () => {
+        if (!pusty && !window.confirm('Porzucić to miejsce? Zdjęcia i opis zostaną usunięte z telefonu.')) return
+        ustawGotowe(false)
+        await usunSzkicMiejsca().catch(() => {})
+        router.push('/keystatic/teren')
+    }
 
     if (zapisane) return (
         <>
@@ -94,6 +128,7 @@ export default function NoweMiejsce() {
     return (
         <form className="pn-kol pn-kol-12" onSubmit={zapisz}>
             <h1>nowe miejsce</h1>
+            {zeSzkicu && <p className="pn-info pn-bez-marginesu" role="status"><span>Wróciło niezapisane miejsce ({kiedy(zeSzkicu)}) razem ze zdjęciami i położeniem. Jeśli to już inne miejsce, wybierz „anuluj” i zacznij od nowa.</span></p>}
             <section className="pn-karta tr-karta" aria-labelledby="nm-zdj">
                 <h2 id="nm-zdj">zdjęcie</h2>
                 {zdjecia.length > 0 && (
@@ -137,7 +172,7 @@ export default function NoweMiejsce() {
             {kom && <div className="tr-kom" role="status">{kom}</div>}
             <div className="pn-rzad">
                 <button type="submit" className="pn-btn pn-btn-gl" disabled={wTrakcie || !id}>zapisz</button>
-                <Link className="pn-btn" href="/keystatic/teren">anuluj</Link>
+                <button type="button" className="pn-btn" onClick={odrzuc}>anuluj</button>
             </div>
         </form>
     )

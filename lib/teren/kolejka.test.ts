@@ -1,5 +1,6 @@
 // P7b-2 (TER-06): kolejka w telefonie – ocena odpowiedzi, kolejność, cudze konto, plan z czekającymi czynnościami, wygasanie.
 // Dane syntetyczne.
+import fs from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { popraw, type Element } from '../plany/model'
@@ -67,4 +68,17 @@ test('rozmiar i zmniejszanie zdjęcia: 2400 px dłuższego boku, bez powiększan
 test('opis pozycji na liście „do wysłania”', () => {
     assert.deepEqual(opisPozycji(cz('c1', 't', { numer: 'A · rząd 2 · miejsce 5', czynnosc: { id: 'c1', rodzaj: 'napis', grob: 'a', napis: 'x' } }), () => ''), { tytul: 'cmentarz w Testowie · A · rząd 2 · miejsce 5', opis: 'napis z nagrobka' })
     assert.deepEqual(opisPozycji({ id: 'm1', konto: 'k', czas: 't', stan: 'czeka', rodzaj: 'miejsce', pola: { rodzaj: 'krzyz', nazwa: '', notatka: '' }, zdjec: 2 }, () => 'krzyż przydrożny'), { tytul: 'krzyż przydrożny', opis: 'nowe miejsce · zdjęcia: 2' })
+})
+
+test('łatka 25.12: dotknięcie grobu – element czytany przy dotknięciu, przed setPointerCapture (po nim pointerup trafia w cały <svg>)', () => {
+    const t = fs.readFileSync('app/keystatic/teren/plan/[slug]/PlanTerenowy.tsx', 'utf8')
+    const dol = t.slice(t.indexOf('const onDown'), t.indexOf('const onMove')), gora = t.slice(t.indexOf('const onUp'), t.indexOf('const nr ='))
+    assert.ok(dol.includes("closest?.('[data-id]')") && dol.indexOf("closest?.('[data-id]')") < dol.indexOf('setPointerCapture(ev.pointerId)\n'))
+    assert.ok(!gora.includes('ev.target'), 'onUp nie szuka grobu w ev.target')
+})
+
+test('łatka 25.12: „kolejne miejsce” nie dziedziczy położenia poprzedniego', () => {
+    const t = fs.readFileSync('app/keystatic/teren/nowe/page.tsx', 'utf8')
+    const k = t.slice(t.indexOf('const kolejne ='), t.indexOf('const odrzuc'))
+    assert.ok(k.includes('ustawPoz(null)') && k.indexOf('ustawPoz(null)') < k.indexOf('szukaj()'))
 })

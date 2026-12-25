@@ -131,9 +131,6 @@
   "app/keystatic/teren/konto/page.tsx": {
    "react-hooks/set-state-in-effect": 1
   },
-  "app/keystatic/teren/nowe/page.tsx": {
-   "react-hooks/set-state-in-effect": 2
-  },
   "app/keystatic/teren/plan/[slug]/PlanTerenowy.tsx": {
    "react-hooks/set-state-in-effect": 2
   },
