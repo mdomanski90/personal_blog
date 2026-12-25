@@ -286,7 +286,7 @@ function WidokDrzewa({ html, osoby, od, rody, ustawPokolenia }: Wlasciwosci & { 
             <PasekPanelu tytul={tytulCzesci} />
             <div className="plan-aplet-mapa drzewo-aplet-obszar" onKeyDown={klawisz}>
                 <div ref={drzewoRef} className="ot-drzewo drzewo-aplet-drzewo" data-drzewo-wlasne="" dangerouslySetInnerHTML={{ __html: html }} />
-                <div className="plan-wskazowka">{wskazowkaPrzyblizenia('kliknij – karta w panelu · ↓ 3 pok. – rozwiń dalej')}</div>
+                <div className="plan-wskazowka">{wskazowkaPrzyblizenia('kliknij – karta w panelu · ↓ 3 pok. – rozwiń dalej · najedź na linię – pokaże rodzinę')}</div>
             </div>
             <div className="plan-aplet-panel">
                 <PanelPlanu tytul={tytulCzesci} szukaj={szukaj} ustawSzukaj={ustawSzukaj} naSzukaj={() => { if (wyniki[0]) wybierzWynik(wyniki[0].id) }}

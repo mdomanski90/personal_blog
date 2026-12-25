@@ -1,0 +1,57 @@
+// Linie drzewa mają być rozróżnialne (życzenie właściciela 25.12): osobne tory, przerwy na przecięciach, różne kolory.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { kolory, sciezka, ulozTory, type UlozoneZejscie, type Zejscie } from './drzewo-linie'
+
+const z = (f: string, sx: number, dzieci: number[], pien = true): Zejscie => ({ f, r: 0, sx, pien, dzieci })
+const O = (zej: UlozoneZejscie[], q: UlozoneZejscie) => sciezka(q, { x: (x) => x, gora: 0, tor: (t) => 50 + 8 * t, dol: 100, obce: zej.filter((w) => w !== q) })
+const zachodza = (p: UlozoneZejscie, q: UlozoneZejscie) => !p.prosta && !q.prosta && p.a <= q.b && q.a <= p.b
+/** pseudolosowe rodziny – powtarzalne; każde dziecko ma swoje miejsce */
+function losowe(n: number, ziarno: number): Zejscie[] {
+    let s = ziarno
+    const r = (do_: number) => Math.floor(((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648) * do_)
+    const miejsca = Array.from({ length: n * 4 }, (_, i) => i * 136).sort(() => r(3) - 1)
+    return Array.from({ length: n }, (_, i) => z(`f${i}`, i * 300 + r(200) + 0.5, miejsca.slice(i * 4, i * 4 + 1 + r(4))))
+}
+
+test('szyny zachodzące na siebie w poziomie nigdy nie leżą na tym samym torze (także gdy jest ich dużo)', () => {
+    for (let k = 1; k <= 40; k++) {
+        const { zejscia } = ulozTory(losowe(3 + (k % 9), k))
+        for (const p of zejscia) for (const q of zejscia) if (p !== q && zachodza(p, q)) assert.notEqual(p.tor, q.tor)
+    }
+    const { torow } = ulozTory(Array.from({ length: 9 }, (_, i) => z(`f${i}`, 500 + i * 20, [0, 1000 + i * 40])))
+    assert.equal(torow, 9, 'wcześniej były tylko cztery tory, a piąta szyna kładła się na innej')
+})
+test('kolejność torów: ta, która daje mniej przecięć', () => {
+    // A nad B: przecina ją tylko pion pary B (1); B nad A: przecinają ją oba piony do dzieci B (2)
+    const { zejscia: [a, b] } = ulozTory([z('a', 100, [500]), z('b', 300, [280, 320])])
+    assert.ok(a.tor < b.tor)
+    assert.equal(O([a, b], a).split('M').length - 1, 4, 'szyna A w dwóch kawałkach (jedna przerwa)')
+    assert.equal(O([a, b], b).match(/H/g)?.length, 1, 'szyna B bez przerw')
+})
+test('pion nie biegnie po pionie innej rodziny – wejście do karty przesuwa się w bok', () => {
+    const { zejscia: [, b] } = ulozTory([z('a', 300, [100, 200]), z('b', 500, [300, 600])])
+    assert.ok(Math.abs(b.wejscia[0] - 300) >= 9 && Math.abs(b.wejscia[0] - 300) <= 28)
+})
+test('przecięcie: szyna ma przerwę tam, gdzie przechodzi pion innej rodziny', () => {
+    const { zejscia } = ulozTory([z('a', 100, [50, 400]), z('b', 250, [250])])
+    const a = zejscia[0]
+    assert.equal(zejscia[1].prosta, true)
+    const d = O(zejscia, a)
+    assert.match(d, /H245(M|$)/)
+    assert.match(d, /M255 /)
+})
+test('jedno dziecko prawie pod parą – prosta kreska, bez toru', () => {
+    const { zejscia: [a], torow } = ulozTory([z('a', 100, [106])])
+    assert.deepEqual([a.prosta, torow, O([a], a)], [true, 0, 'M100 0V100'])
+})
+test('kolory: jedyna rodzina w odstępie szara, sąsiadki różne, także przez wspólną osobę', () => {
+    const g1 = ulozTory([z('dziadkowie', 0, [0, 200])]).zejscia
+    const g2 = ulozTory([z('a', 0, [0, 50]), z('b', 100, [90, 150]), z('c', 200, [190, 260])]).zejscia
+    const g3 = ulozTory([z('d', 90, [80, 100]), z('e', 300, [290, 330])]).zejscia
+    const k = kolory([g1, g2, g3], (f) => (f === 'd' ? ['b'] : []))
+    assert.equal(k.get('dziadkowie'), 0)
+    assert.equal(new Set([k.get('a'), k.get('b'), k.get('c')]).size, 3)
+    assert.notEqual(k.get('d'), k.get('b'))
+    assert.ok([...k.values()].every((x) => x >= 0 && x <= 7))
+})

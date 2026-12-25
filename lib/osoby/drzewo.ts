@@ -11,6 +11,7 @@ import { lataZycia, nazwaOsoby } from './model'
 import type { StanOsob } from './dane'
 import { MAKS_POKOLEN } from './drzewo-adres'
 import { licznikPokolen, opisKrewnych } from './krewni'
+import { kolory, sciezka, TOR, ulozTory } from './drzewo-linie'
 import { odmiana } from '../tekst'
 
 export { MAKS_POKOLEN }
@@ -147,8 +148,8 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
     const matka = rodzinaGl?.zona && jest(rodzinaGl.zona) ? rodzinaGl.zona : undefined
 
     // linie: łączniki par, zejścia do dzieci
-    const laczniki: { x1: number; x2: number; y: number; m: number; rok: string }[] = []
-    const zejscia: { sx: number; sy: number; r: number; dzieci: number[]; f?: string; klamra?: boolean }[] = []
+    const laczniki: { x1: number; x2: number; y: number; m: number; rok: string; f: string }[] = []
+    const zejscia: { sx: number; sy: number; r: number; dzieci: number[]; f: string; klamra?: boolean }[] = []
     const yGory = (r: number) => r * WIERSZ + GORA
     const ySrodka = (r: number) => r * WIERSZ + GORA + KH / 2
     function lacznikiJednB(j: Jedn, x: string, r: number) {
@@ -158,7 +159,7 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
             const ks = sp ? j.karty.find((k) => k.id === sp) : undefined
             if (!ks) continue
             const [l, p] = ks.x < ko.x ? [ks, ko] : [ko, ks]
-            laczniki.push({ x1: l.x + KW, x2: p.x, y: ySrodka(r), m: (l.x + KW + p.x) / 2, rok: rokSlubu(f) })
+            laczniki.push({ x1: l.x + KW, x2: p.x, y: ySrodka(r), m: (l.x + KW + p.x) / 2, rok: rokSlubu(f), f: f.id })
         }
     }
 
@@ -186,7 +187,7 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
         rozmiesc(wiersze[r])
         const [a, b] = jr.karty
         const odRodz = b ? (a.x + KW + b.x) / 2 : srodek(a)
-        if (b) { laczniki.push({ x1: a.x + KW, x2: b.x, y: ySrodka(r), m: odRodz, rok: rokSlubu(rodzinaGl) }); podzial = odRodz }
+        if (b) { laczniki.push({ x1: a.x + KW, x2: b.x, y: ySrodka(r), m: odRodz, rok: rokSlubu(rodzinaGl), f: rodzinaGl.id }); podzial = odRodz }
         // rząd osoby: kuzynostwo pod rodzicami, rodzeństwo osoby pod rodzicami osoby
         const grupyM: Grupa[] = []
         const zejsciaM: { sx: number; sy: number; js: Jedn[]; f: string }[] = []
@@ -237,7 +238,7 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
         const dalej: typeof dzieciNizej = []
         for (const { d, j } of pary) {
             const [a, b] = j.karty
-            if (b) laczniki.push({ x1: a.x + KW, x2: b.x, y: ySrodka(r), m: (a.x + KW + b.x) / 2, rok: rokSlubu(d.rodzina) })
+            if (b) laczniki.push({ x1: a.x + KW, x2: b.x, y: ySrodka(r), m: (a.x + KW + b.x) / 2, rok: rokSlubu(d.rodzina), f: d.rodzina.id })
             zejscia.push({ sx: b ? (a.x + KW + b.x) / 2 : srodek(a), sy: b ? ySrodka(r) : yGory(r) + KH, r, f: d.rodzina.id, dzieci: d.karty.map(srodek) })
             for (const k of j.karty) {
                 const f = k.id && widac(k.id) ? rodzice(k.id) : undefined
@@ -264,7 +265,7 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
             const [l, p] = ks.x < ko.x ? [ks, ko] : [ko, ks]
             // przy trzecim i dalszym małżonku łącznik biegnie za kartą poprzedniego – ⚭ tuż przed właściwą
             const m = ks.x < ko.x ? l.x + KW + MALZ / 2 : p.x - MALZ / 2
-            laczniki.push({ x1: l.x + KW, x2: p.x, y: ySrodka(r), m, rok: rokSlubu(f) })
+            laczniki.push({ x1: l.x + KW, x2: p.x, y: ySrodka(r), m, rok: rokSlubu(f), f: f.id })
         }
     }
     // łatka 05.12: jednostka osoby, nie osobyLinii[0] – przy „z rodzinami” lista jest posortowana po x i pierwsza bywa
@@ -341,7 +342,7 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
                     if (bok) oznaczBoczne([j])
                     wstawWolne(k.r - 1, [j], srodek(k))
                     const [a, b] = j.karty
-                    if (b) laczniki.push({ x1: a.x + KW, x2: b.x, y: ySrodka(k.r - 1), m: (a.x + KW + b.x) / 2, rok: rokSlubu(f) })
+                    if (b) laczniki.push({ x1: a.x + KW, x2: b.x, y: ySrodka(k.r - 1), m: (a.x + KW + b.x) / 2, rok: rokSlubu(f), f: f.id })
                     const sx = b ? (a.x + KW + b.x) / 2 : srodek(a), sy = b ? ySrodka(k.r - 1) : yGory(k.r - 1) + KH
                     // rodzeństwo pokazane wcześniej klamrą – teraz pod rodzicami
                     const kl = zejscia.find((z) => z.f === f.id && z.klamra)
@@ -393,28 +394,39 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
     const ostatni = wiersze.length - 1
     const n = ostatni - pierwszy + 1
     const ox = (x: number) => Math.round((x - minX) * 10) / 10
-    // 25.12: przy podpisach „rodzina ojca / matki” pierwszy rząd wyższy – plakietka „↑ 2 pok.” nie zasłania podpisu
-    const podpisy = podzial !== null ? 16 : 0
-    const oy = (y: number) => y - pierwszy * WIERSZ + podpisy
-
-    // kreski: pion od łącznika do szyny nad dziećmi, szyna, piony do dzieci; szyny w jednym rzędzie nie nachodzą na siebie
-    const sciezki: string[] = []
-    for (const l of laczniki) sciezki.push(`M${ox(l.x1)} ${oy(l.y)}H${ox(l.x2)}`)
-    const zajete = new Map<number, [number, number, number][]>()
-    for (const z of zejscia) {
-        const xs = [z.sx, ...z.dzieci]
-        const a = Math.min(...xs), b = Math.max(...xs)
-        let y = (z.r + 1) * WIERSZ - 12
-        const zaj = zajete.get(z.r) ?? []
-        for (const dy of [0, -6, 6, -10]) {
-            if (!zaj.some(([p, q, yy]) => yy === y + dy && p <= b + 24 && q >= a - 24)) { y += dy; break }
-        }
-        zaj.push([a, b, y])
-        zajete.set(z.r, zaj)
-        sciezki.push(`M${ox(z.sx)} ${oy(z.sy)}V${oy(y)}`)
-        if (b - a > 0.5) sciezki.push(`M${ox(a)} ${oy(y)}H${ox(b)}`)
-        for (const c of z.dzieci) sciezki.push(`M${ox(c)} ${oy(y)}V${oy(yGory(z.r + 1))}`)
+    // linie (25.12): każda rodzina ma swój tor i kolor, rzędy rozsuwają się, gdy torów jest więcej – lib/osoby/drzewo-linie.ts
+    const odstepy = new Map<number, ReturnType<typeof ulozTory>>()
+    for (const r of [...new Set(zejscia.map((q) => q.r))].sort((p, q) => p - q)) {
+        odstepy.set(r, ulozTory(zejscia.filter((q) => q.r === r).map((q) => ({ f: q.f, r, sx: q.sx, pien: !q.klamra, dzieci: [...new Set(q.dzieci)] }))))
     }
+    const torow = (r: number) => odstepy.get(r)?.torow ?? 0
+    const PIERWSZY_TOR = WIERSZ - 8
+    /** o ile wyższy jest rząd r (miejsce na tory pod kartami) */
+    const dodatek = (r: number) => (r < pierwszy ? 0 : Math.max(0, PIERWSZY_TOR + TOR * torow(r) - 4 - WIERSZ))
+    // pierwszy rząd wyższy: podpisy „rodzina ojca / matki” nad plakietkami „↑ 2 pok.”, klamry rodzeństwa bez pokazanych rodziców
+    const glowa = Math.max(podzial !== null ? 16 : 0, TOR * (torow(pierwszy - 1) - 1))
+    const przesun = Array.from({ length: Math.max(ostatni + 2, 1) }, () => 0)
+    for (let r = pierwszy + 1; r < przesun.length; r++) przesun[r] = przesun[r - 1] + dodatek(r - 1)
+    const oy = (y: number) => y - pierwszy * WIERSZ + glowa + (przesun[Math.floor(y / WIERSZ)] ?? 0)
+
+    const rodzinyOsob = (f: string) => { const q = s.drzewo.rodziny.get(f); return [q?.maz, q?.zona].filter(jest).map((x) => rodzice(x)?.id).filter((x): x is string => !!x) }
+    const kolor = kolory([...odstepy.values()].map((q) => q.zejscia), rodzinyOsob)
+    const kreski = new Map<string, string>()
+    const dodaj = (f: string, d: string) => { if (d) kreski.set(f, (kreski.get(f) ?? '') + d) }
+    for (const q of laczniki) dodaj(q.f, `M${ox(q.x1)} ${oy(q.y)}H${ox(q.x2)}`)
+    for (const [r, { zejscia: U, torow: ile }] of odstepy) for (const [i, u] of U.entries()) {
+        const zr = zejscia.filter((q) => q.r === r)[i]
+        const dol = oy(yGory(r + 1))
+        dodaj(u.f, sciezka(u, {
+            x: ox, gora: oy(zr.sy), dol, obce: U.filter((q) => q !== u),
+            tor: (t) => (r < pierwszy ? dol - 14 - TOR * (ile - 1 - t) : oy(r * WIERSZ) + PIERWSZY_TOR + TOR * t),
+        }))
+    }
+    // pod każdą kreską niewidoczna, szeroka – łatwo na nią najechać albo dotknąć (podświetlenie rodziny – DrzewaLinie)
+    const linie = [...kreski].flatMap(([f, d]) => [
+        new Tag('path', { class: 'dr-traf', 'data-linia': f, d }, []),
+        new Tag('path', { class: `dr-kreska dr-lk-${kolor.get(f) ?? 0}${kolor.has(f) ? ' dr-zejscie' : ''}`, 'data-linia': f, d }, []),
+    ])
 
     const nazwyPokolen = (r: number): string => {
         const g = rM - r
@@ -473,6 +485,8 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
             'data-rodzice': fr ? [fr.maz, fr.zona].filter(jest).join(' ') : '',
             'data-rodzina': fr ? `${fr.maz ?? ''}+${fr.zona ?? ''}` : '',
             'data-partner': k.partner ?? k.para ?? '',
+            // rodzina pochodzenia i własne rodziny – podświetlanie linii od tej osoby
+            'data-linie': [fr?.id, ...malzenstwa(p.id).map((m) => m.id)].filter(Boolean).join(' '),
             'data-krewni': opisKrewnych(s, p.id, widac),
         }
         return k.glowna
@@ -484,7 +498,7 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
         const karty = wszystkie.filter((k) => k.r === pierwszy + i)
         return new Tag('ul', { class: 'dr-grupa', 'aria-label': nazwyPokolen(pierwszy + i) }, karty.map((k) => new Tag('li', {}, [kartaT(k)])))
     })
-    const wys = n * WIERSZ + podpisy
+    const wys = n * WIERSZ + glowa + przesun[ostatni] + dodatek(ostatni)
     // łatka po PK (odbiór 18.11): kolumna nazw pokoleń ma stałą szerokość na ekranie (nie rośnie z przybliżeniem –
     // --dr-lewa dzielone przez --dr-skala w CSS); gdy zajęłaby za dużo okna, zwija się do skrótu (↑2, •, ↓1) – DrzewaLinie.
     // data-szer / data-wys: rozmiar treści w jednostkach planszy (dopasowanie „całe drzewo w oknie”).
@@ -492,19 +506,19 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
         ...Array.from({ length: n }, (_, i) => {
             const g = rM - (pierwszy + i)
             const pelna = nazwyPokolen(pierwszy + i)
-            return new Tag('div', { class: `dr-wiersz${i === n - 1 ? ' dr-ostatni' : ''}`, style: i ? `top:${i * WIERSZ + podpisy}px` : `top:0;height:${WIERSZ + podpisy}px`, 'aria-hidden': 'true' }, [
+            return new Tag('div', { class: `dr-wiersz${i === n - 1 ? ' dr-ostatni' : ''}`, style: i ? `top:${oy((pierwszy + i) * WIERSZ)}px;height:${WIERSZ + dodatek(pierwszy + i)}px` : `top:0;height:${WIERSZ + glowa + dodatek(pierwszy)}px`, 'aria-hidden': 'true' }, [
                 new Tag('span', { class: 'dr-pokol', title: pelna }, [new Tag('span', { class: 'dr-pokol-pelna' }, [pelna]), new Tag('span', { class: 'dr-pokol-skrot' }, [g > 0 ? `↑${g}` : g < 0 ? `↓${-g}` : '•'])]),
             ])
         }),
         new Tag('div', { class: 'dr-tresc', style: `width:${Math.ceil(szer)}px;height:${wys}px` }, [
-            new Tag('svg', { class: 'dr-linie', width: String(Math.ceil(szer)), height: String(wys), viewBox: `0 0 ${Math.ceil(szer)} ${wys}`, 'aria-hidden': 'true' }, [new Tag('path', { d: sciezki.join('') }, []), ...(podzial !== null ? [new Tag('path', { class: 'dr-podzial', d: `M${ox(podzial)} ${oy(pierwszy * WIERSZ + 26)}V${oy(yGory(rM - 1) - 6)}` }, [])] : [])]),
+            new Tag('svg', { class: 'dr-linie', width: String(Math.ceil(szer)), height: String(wys), viewBox: `0 0 ${Math.ceil(szer)} ${wys}`, 'aria-hidden': 'true' }, [...linie, ...(podzial !== null ? [new Tag('path', { class: 'dr-podzial', d: `M${ox(podzial)} ${oy(pierwszy * WIERSZ + 26)}V${oy(yGory(rM - 1) - 6)}` }, [])] : [])]),
             ...pokolenia,
             ...plakietki,
             ...(podzial !== null ? [
                 new Tag('span', { class: 'dr-strona dr-strona-l', style: `left:${ox(podzial)}px;top:0` }, [`rodzina ojca${ojciec ? ` · ${s.drzewo.osoby.get(ojciec)?.nazwisko ?? ''}` : ''}`]),
                 new Tag('span', { class: 'dr-strona dr-strona-p', style: `left:${ox(podzial)}px;top:0` }, [`rodzina matki${matka ? ` · ${s.drzewo.osoby.get(matka)?.nazwisko ?? ''}` : ''}`]),
             ] : []),
-            ...laczniki.map((l) => new Tag('span', { class: 'dr-slub', style: `left:${ox(l.m)}px;top:${oy(l.y)}px`, 'aria-hidden': 'true', ...(l.rok ? { title: `ślub ${l.rok}` } : {}) }, ['⚭'])),
+            ...laczniki.map((l) => new Tag('span', { class: `dr-slub dr-lk-${kolor.get(l.f) ?? 0}`, 'data-linia': l.f, style: `left:${ox(l.m)}px;top:${oy(l.y)}px`, 'aria-hidden': 'true', ...(l.rok ? { title: `ślub ${l.rok}` } : {}) }, ['⚭'])),
         ]),
     ])
     // wersja graficzna jest też wersją dla czytnika i klawiatury; tekstowa – tylko na telefonie (bez powielania)

@@ -161,6 +161,8 @@
   --osoba-k-tlo: #fdf2f6; --osoba-k-ramka: #f3d3df;
   --osoba-m-tlo: #eff4fb; --osoba-m-ramka: #cfdcef;
   --osoba-u-tlo: #f4f3f0; --osoba-u-ramka: #e2e0da;
+  /* 25.12 · linie rodzin na drzewie (.dr-lk-0…7; 0 – jedyna rodzina w odstępie) */
+  --dr-l0: #7d776c; --dr-l1: #2f5fa8; --dr-l2: #a8501f; --dr-l3: #7a3f9a; --dr-l4: #0f7473; --dr-l5: #a3286a; --dr-l6: #7d6410; --dr-l7: #4b5563;
 
   /* JW-2 · obrządki (pastylka .obrzadek na karcie osoby) – ciemniejsze niż w słowniku OBRZADKI, kontrast ≥ 4,5 na jasnym tle */
   --obrzadek-rzymskokatolicki: #7a5c22; --obrzadek-unicki: #1f6468; --obrzadek-prawoslawny: #5b4290; --obrzadek-ewangelicki: #4b5b6d; --obrzadek-mojzeszowy: #5c5446;
@@ -237,6 +239,7 @@
   --akcent-na-wypelnieniu: #ffffff;
   --blad: #ef8f7e; --blad-tlo: #3a2420;
   --uwaga: #e0b25c; --uwaga-tlo: #33291a;
+  --dr-l0: #9a9488; --dr-l1: #7fb0f5; --dr-l2: #f0a070; --dr-l3: #cfa2ee; --dr-l4: #63cfcc; --dr-l5: #f394c0; --dr-l6: #dcc258; --dr-l7: #c3cad5;
   --ok: #8ccf96; --ok-tlo: #1f2e22;
   --rodzaj-archiwum-znak: #d5ab69; --rodzaj-miejsca-znak: #92c375; --rodzaj-osoby-znak: #95b1e3; --rodzaj-biblioteka-znak: #ad9de7; --rodzaj-wpisy-znak: #e09b90;
   --niedostepne-tlo: #232220;
@@ -640,7 +643,7 @@ body {
    (plansza ma zoom = A± × --dr-skala); zwinięta (.dr-pokolenia-waskie, DrzewaLinie) pokazuje skrót ↑2 / • / ↓1 */
 .drzewo { --dr-lewa: 164px; }
 .drzewo.dr-pokolenia-waskie { --dr-lewa: 48px; }
-.drzewo .dr-pokol { position: sticky; left: 0; z-index: 8; display: flex; align-items: center; width: calc((var(--dr-lewa) - 14px) / var(--dr-skala, 1)); height: 100%; box-sizing: border-box; padding-left: calc(14px / var(--dr-skala, 1)); background: inherit; font-size: calc(13px / var(--dr-skala, 1)); color: #6b665c; white-space: nowrap; } /* skala-wyjatek: zoom = --font-scale na .dr-plansza */
+.drzewo .dr-pokol { position: sticky; left: 0; z-index: 8; display: flex; align-items: center; width: calc((var(--dr-lewa) - 14px) / var(--dr-skala, 1)); height: calc(100% + 1.5px); border-bottom: 1px solid var(--linia-podzialu); box-sizing: border-box; padding-left: calc(14px / var(--dr-skala, 1)); background: inherit; font-size: calc(13px / var(--dr-skala, 1)); color: #6b665c; white-space: nowrap; } /* skala-wyjatek: zoom = --font-scale na .dr-plansza */
 .drzewo .dr-pokol-skrot { display: none; font-variant-numeric: tabular-nums; }
 .drzewo.dr-pokolenia-waskie .dr-pokol-pelna { display: none; }
 .drzewo.dr-pokolenia-waskie .dr-pokol-skrot { display: inline; }
@@ -648,7 +651,7 @@ body {
 /* treść wyśrodkowana w miejscu obok kolumny etykiet; przy szerokim drzewie – od kolumny etykiet, z przewijaniem */
 .drzewo .dr-tresc { position: absolute; top: 0; left: max(calc(var(--dr-lewa) / var(--dr-skala, 1)), calc(50% + (var(--dr-lewa) / var(--dr-skala, 1) - 16px) / 2 - var(--wc) / 2)); }
 .drzewo .dr-linie { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
-.drzewo .dr-linie path { fill: none; stroke: #8a847a; stroke-width: 1.25; }
+.drzewo .dr-linie path { fill: none; stroke: #8a847a; stroke-width: 1.25; } /* kolory rodzin: .dr-lk-1…7 niżej (25.12) */
 .drzewo .dr-grupa { list-style: none; margin: 0; padding: 0; }
 .drzewo .dr-grupa > li { display: contents; }
 .drzewo .dr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -2368,6 +2371,25 @@ div.medium-zoom-overlay{transition:opacity max(var(--ruch-wolny), 1ms) var(--ruc
   label:has(>input[type=checkbox]),label:has(>input[type=radio]){display:inline-flex;align-items:center;gap:8px;min-height:44px}
   a.lista-tytul,a.osoba-link,a.sd-podgrupa-naglowek{display:inline-flex;align-items:center;min-height:44px}
 }
+/* ===== 25.12 · linie drzewa: każda rodzina swoją kreską =====
+   Układ (osobne tory, przerwy na przecięciach) liczy lib/osoby/drzewo-linie.ts. Kolor odróżnia sąsiednie rodziny; szara – jedyna w swoim
+   odstępie. Najechanie albo dotknięcie osoby lub linii (DrzewaLinie) pogrubia jej linie, a resztę przygasza. */
+.drzewo .dr-lk-0 { --dr-lk: var(--dr-l0); }
+.drzewo .dr-lk-1 { --dr-lk: var(--dr-l1); }
+.drzewo .dr-lk-2 { --dr-lk: var(--dr-l2); }
+.drzewo .dr-lk-3 { --dr-lk: var(--dr-l3); }
+.drzewo .dr-lk-4 { --dr-lk: var(--dr-l4); }
+.drzewo .dr-lk-5 { --dr-lk: var(--dr-l5); }
+.drzewo .dr-lk-6 { --dr-lk: var(--dr-l6); }
+.drzewo .dr-lk-7 { --dr-lk: var(--dr-l7); }
+.drzewo .dr-linie path.dr-kreska { stroke: var(--dr-lk); stroke-width: 1.75; transition: opacity var(--ruch-szybki) var(--ruch-krzywa); }
+.drzewo .dr-linie path.dr-traf { stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: pointer; }
+.drzewo .dr-slub[class*=dr-lk-] { border-color: var(--dr-lk); border-width: 1.5px; }
+.drzewo.dr-swieci .dr-linie path.dr-kreska { opacity: .3; }
+.drzewo.dr-swieci .dr-linie path.dr-kreska.dr-sw { opacity: 1; stroke-width: 3; }
+.drzewo.dr-swieci .dr-slub.dr-sw { background: var(--dr-lk); color: var(--background); }
+.drzewo .dr-karta.dr-sw { box-shadow: 0 0 0 2px var(--dr-l0); }
+
 /* ===== 25.12 · drzewo: „↓ 3 pok.” przy osobie, okienko osoby na pełnym ekranie, krewni w wynikach szukania ===== */
 .wynik-krewni{display:block;color:var(--tekst-opis);font-size:var(--rozmiar-etykieta);line-height:1.4;overflow-wrap:anywhere}
 .osoby-lista li>.wynik-krewni{flex-basis:100%}

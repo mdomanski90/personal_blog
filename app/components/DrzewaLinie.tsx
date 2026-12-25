@@ -168,7 +168,7 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
             const otwarta = fig.classList.toggle('dr-lista-otwarta')
             lista.setAttribute('aria-expanded', String(otwarta))
         })
-        podpis.append('„↓ 3 pok.” – tyle pokoleń można jeszcze rozwinąć, „+2” – rodzeństwo · osoba w środku · Tab – na drzewo · strzałki – rodzice, dzieci, rodzeństwo · Enter – karta osoby · ', lista)
+        podpis.append('„↓ 3 pok.” – tyle pokoleń można jeszcze rozwinąć, „+2” – rodzeństwo · najedź na osobę albo linię, żeby zobaczyć, dokąd prowadzi · osoba w środku · Tab – na drzewo · strzałki – rodzice, dzieci, rodzeństwo · Enter – karta osoby · ', lista)
         przew.after(podpis)
     }
 
@@ -197,7 +197,7 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
     const KLUCZE = ['osoba', 'rozwiniete', 'wstecz', 'naprzod', 'zakres', 'wiecejWstecz', 'wiecejNaprzod', 'rodzenstwo', 'pokolenWstecz', 'pokolenNaprzod'] as const
     // 25.12: zapamiętane przy otwarciu pełnego ekranu (także gałęzie rozwinięte na karcie), dla drzew we wpisach też – na pełnym
     // ekranie można przejść do innej osoby, a strona ma zostać przy swojej.
-    const stanDrzewa = () => ({ html: przew.innerHTML, opis: przew.getAttribute('aria-label') ?? '', tekst: fig.querySelector(':scope > .dr-tekst')?.outerHTML ?? null, dane: Object.fromEntries(KLUCZE.map((k) => [k, fig.dataset[k] ?? ''])), rozwiniete })
+    const stanDrzewa = () => (podswietl([]), { html: przew.innerHTML, opis: przew.getAttribute('aria-label') ?? '', tekst: fig.querySelector(':scope > .dr-tekst')?.outerHTML ?? null, dane: Object.fromEntries(KLUCZE.map((k) => [k, fig.dataset[k] ?? ''])), rozwiniete })
     let poczatek: ReturnType<typeof stanDrzewa> | null = null
     let zmienione = false
     const przywrocPoczatek = () => {
@@ -210,6 +210,8 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
         for (const k of KLUCZE) fig.dataset[k] = poczatek.dane[k]
         rozwiniete = poczatek.rozwiniete
         zmienione = false
+        staly = []
+        fig.classList.remove('dr-swieci')
         stanPrzyciskow()
         ustawKarty()
     }
@@ -290,6 +292,7 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
             const przed = zm.kotwica ? kartaOsoby(zm.kotwica)?.getBoundingClientRect() : undefined
             const byly = new Set(karty().map((k) => k.dataset.id))
             przew.replaceChildren(...nowyPrzew.childNodes)
+            podswietl(staly = staly.filter((x) => przew.querySelector(`path[data-linia="${CSS.escape(x)}"]`)))
             const tekst = nowa.querySelector(':scope > .dr-tekst')
             if (tekst) fig.querySelector(':scope > .dr-tekst')?.replaceWith(tekst)
             for (const k of KLUCZE) fig.dataset[k] = nowa.dataset[k] ?? ''
@@ -363,6 +366,37 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
         })
     })
 
+    // ---------- podświetlenie linii (życzenie właściciela 25.12: „nie wiadomo, która dokąd prowadzi”) ----------
+    // osoba: linia do rodziców i linie jej rodzin; linia albo ⚭: jedna rodzina – jej kreska grubsza, reszta przygaszona, karty obwiedzione
+    let staly: string[] = []
+    const podswietl = (f: string[]) => {
+        przew.querySelectorAll('.dr-sw').forEach((k) => k.classList.remove('dr-sw'))
+        fig.classList.toggle('dr-swieci', f.length > 0)
+        if (!f.length) return
+        for (const k of przew.querySelectorAll<HTMLElement | SVGElement>('[data-linia]')) if (f.includes(k.dataset.linia!) && !k.classList.contains('dr-traf')) k.classList.add('dr-sw')
+        for (const k of karty()) if ((k.dataset.linie ?? '').split(' ').some((x) => f.includes(x))) k.classList.add('dr-sw')
+    }
+    /** rodziny z linią na tym drzewie dla wskazanego miejsca; null – puste miejsce */
+    const rodzinyPod = (e: EventTarget | null): string[] | null => {
+        const c = e instanceof Element ? e.closest<HTMLElement | SVGElement>('.dr-karta[data-id], [data-linia]') : null
+        if (!c) return null
+        const f = c.dataset.linia ? [c.dataset.linia] : (c.dataset.linie ?? '').split(' ').filter(Boolean)
+        return f.filter((x) => przew.querySelector(`path.dr-zejscie[data-linia="${CSS.escape(x)}"]`)) // para bez dzieci na drzewie nie ma czego pokazywać
+    }
+    // z małą zwłoką – przejazd myszą przez drzewo nie miga
+    let zwloka = 0
+    const zaChwile = (f: () => string[]) => { window.clearTimeout(zwloka); zwloka = window.setTimeout(() => podswietl(f()), 120) }
+    const naNajazd = (e: PointerEvent) => { if (e.pointerType === 'mouse' && !start) zaChwile(() => rodzinyPod(e.target) ?? staly) }
+    const naZjazd = (e: PointerEvent) => { if (e.pointerType === 'mouse') zaChwile(() => staly) }
+    /** dotknięcie albo kliknięcie zostawia podświetlenie; w puste miejsce – gasi */
+    const naWskazanieDrzewa = (e: MouseEvent) => {
+        const c = e.target as Element
+        window.clearTimeout(zwloka)
+        if (!przew.contains(c) || c.closest('.dr-pl')) return
+        staly = rodzinyPod(e.target) ?? []
+        podswietl(staly)
+    }
+
     let okno: HTMLElement | null = null
     const zamknijOkienko = (fokus: boolean) => {
         if (!okno) return
@@ -370,6 +404,7 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
         okno.remove()
         okno = null
         przew.querySelector('.dr-wybrana')?.classList.remove('dr-wybrana')
+        podswietl(staly = [])
         if (fokus) kartaOsoby(id)?.focus({ preventScroll: true })
     }
     /** Okienko pod drzewem: kto to jest, z kim jest połączony i co można z nim zrobić. */
@@ -424,6 +459,7 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
         fig.append(o)
         okno = o
         k.classList.add('dr-wybrana')
+        podswietl(staly = rodzinyPod(k) ?? [])
         requestAnimationFrame(() => { if (k.isConnected) pokazKarte(k) })
         ;(akcje.querySelector<HTMLElement>('button, a'))?.focus({ preventScroll: true })
     }
@@ -492,6 +528,7 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
     const naFokus = (e: FocusEvent) => {
         const z = (e.target as Element).closest<HTMLElement>('.dr-karta[data-id]')
         if (z && z.tabIndex !== 0) aktywna(z)
+        if (z?.matches(':focus-visible')) podswietl(rodzinyPod(z) ?? staly)
     }
     // PK: klik albo Enter na osobie – karta osoby z przejściem strony (z Ctrl/⌘/Shift/środkowym przyciskiem – jak zwykły odnośnik)
     const naKlik = (e: MouseEvent) => {
@@ -511,6 +548,10 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
     przew.addEventListener('keydown', naStrzalke)
     przew.addEventListener('focusin', naFokus)
     przew.addEventListener('click', naKlik)
+    przew.addEventListener('pointerover', naNajazd)
+    przew.addEventListener('pointerleave', naZjazd)
+    // w fazie przechwytywania: całe drzewo zatrzymuje kliknięcie karty (otwiera ją w panelu)
+    fig.addEventListener('click', naWskazanieDrzewa, true)
     ustawKarty()
 
     const klawisz = (e: KeyboardEvent) => {
@@ -556,6 +597,11 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
         przew.removeEventListener('keydown', naStrzalke)
         przew.removeEventListener('focusin', naFokus)
         przew.removeEventListener('click', naKlik)
+        przew.removeEventListener('pointerover', naNajazd)
+        przew.removeEventListener('pointerleave', naZjazd)
+        fig.removeEventListener('click', naWskazanieDrzewa, true)
+        window.clearTimeout(zwloka)
+        fig.classList.remove('dr-swieci')
         okno?.remove()
         pasek.remove()
         glowny.remove()
