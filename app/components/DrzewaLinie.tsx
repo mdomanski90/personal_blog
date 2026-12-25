@@ -7,6 +7,8 @@
 //  - na karcie osoby krok zmienia adres (?wstecz=&naprzod=&rodzenstwo=1 – link pamięta ustawienie), a drzewo rysuje serwer
 //    (`zmien` z DrzewoKarty); na pełnym ekranie – osobne oglądanie, doczytywane tu (DRZ-01), po zamknięciu wraca drzewo z adresu;
 //  - A−/A+ = wielkość samego drzewa (--dr-skala, pamiętana), także na karcie; A± strony działa niezależnie;
+//  - 25.12 (życzenie właściciela): plakietki „↓ 3 pok.” rozwijają gałąź w miejscu (na karcie i na pełnym ekranie); na pełnym ekranie
+//    kliknięcie osoby otwiera na dole jej okienko: krewni, „ustaw w środku”, rozwinięcia, karta osoby – bez wychodzenia z pełnego ekranu;
 //  - strzałki: rodzice, dzieci, rodzeństwo i małżonek (VIEW-06, lib/osoby/drzewo-nawigacja.ts), Tab wchodzi na drzewo jednym przystankiem.
 
 import * as React from 'react'
@@ -37,7 +39,9 @@ function wysrodkuj(przew: HTMLElement, plynnie = false) {
     const glowna = przew.querySelector('.dr-glowna')
     if (!glowna) return
     const a = glowna.getBoundingClientRect(), b = przew.getBoundingClientRect()
-    const left = a.left + a.width / 2 - (b.left + b.width / 2), top = a.top + a.height / 2 - (b.top + b.height / 2)
+    // środek widocznej części – bez przyklejonej kolumny nazw pokoleń
+    const kolumna = przew.querySelector('.dr-pokol')?.getBoundingClientRect().width ?? 0
+    const left = a.left + a.width / 2 - (b.left + (kolumna + b.width) / 2), top = a.top + a.height / 2 - (b.top + b.height / 2)
     if (plynnie) { przewinO(przew, { left, top }); return }
     przew.scrollLeft += left
     przew.scrollTop += top
@@ -129,14 +133,20 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
     const skalaGrupa = document.createElement('span')
     skalaGrupa.className = 'k-grupa'
     skalaGrupa.append(mniej, wiecej)
+    // 25.12: na pełnym ekranie – powrót do poprzedniej osoby w środku i zwinięcie gałęzi z plakietek
+    const powrot = przycisk('←', undefined, 'k-btn k-btn--s dr-powrot dr-tylko-pelny')
+    powrot.hidden = true
+    const zwin = przycisk('', undefined, 'k-btn k-btn--s dr-zwin')
+    zwin.hidden = true
     const komunikat = document.createElement('span')
     komunikat.className = 'dr-komunikat'
     komunikat.setAttribute('role', 'status')
     const glowny = przycisk('pełny ekran ⤢', undefined, 'k-btn k-btn--s dr-glowny')
     pasek.append(
+        powrot,
         tytul,
         grupa('pokolenia', tylkoPelny, przodkowie.el, potomkowie.el),
-        grupa('rodzina', tylkoPelny, rodz),
+        grupa('rodzina', tylkoPelny, rodz, zwin),
         grupa('wielkość drzewa', `${tylkoPelny} dr-grupa-skala`.trim(), skalaGrupa, skalaTxt),
         komunikat,
         glowny,
@@ -158,18 +168,24 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
             const otwarta = fig.classList.toggle('dr-lista-otwarta')
             lista.setAttribute('aria-expanded', String(otwarta))
         })
-        podpis.append('osoba w środku · Tab – na drzewo · strzałki – rodzice, dzieci, rodzeństwo · Enter – karta osoby · ', lista)
+        podpis.append('„↓ 3 pok.” – tyle pokoleń można jeszcze rozwinąć, „+2” – rodzeństwo · osoba w środku · Tab – na drzewo · strzałki – rodzice, dzieci, rodzeństwo · Enter – karta osoby · ', lista)
         przew.after(podpis)
     }
 
     let zajety = false
+    let rozwiniete: string[] = []
     const naKarcie = () => !!opcje.zmien && wTabeli && !fig.classList.contains('drzewo-pelne')
     const stanPrzyciskow = () => {
         przodkowie.ustaw(Number(fig.dataset.pokolenWstecz ?? 0), fig.dataset.wiecejWstecz === '1', zajety)
         potomkowie.ustaw(Number(fig.dataset.pokolenNaprzod ?? 0), fig.dataset.wiecejNaprzod === '1', zajety)
         const ileR = Number(fig.dataset.rodzenstwo ?? 0)
         const pokazane = fig.dataset.zakres === 'rodzenstwo'
-        rodz.parentElement!.hidden = ileR === 0
+        rodz.hidden = ileR === 0
+        const ileZ = rozwiniete.length
+        zwin.hidden = ileZ === 0
+        zwin.disabled = zajety
+        zwin.textContent = `zwiń dołożonych (${ileZ})`
+        rodz.parentElement!.hidden = ileR === 0 && ileZ === 0
         rodz.setAttribute('aria-pressed', String(pokazane))
         rodz.title = pokazane ? `ukryj rodzeństwo (${ileR})` : `pokaż rodzeństwo (${ileR})`
         rodz.disabled = zajety
@@ -178,14 +194,22 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
 
     // DRZ-01 (P3, decyzja 17.11): drzewo w tabeli karty osoby ma liczbę pokoleń z adresu. To, co doczytano na pełnym ekranie,
     // jest osobnym oglądaniem – po zamknięciu wraca drzewo z adresu.
-    const KLUCZE = ['wstecz', 'naprzod', 'zakres', 'wiecejWstecz', 'wiecejNaprzod', 'rodzenstwo', 'pokolenWstecz', 'pokolenNaprzod'] as const
-    const poczatek = wTabeli ? { html: przew.innerHTML, tekst: fig.querySelector(':scope > .dr-tekst')?.outerHTML ?? null, dane: Object.fromEntries(KLUCZE.map((k) => [k, fig.dataset[k] ?? ''])) } : null
+    const KLUCZE = ['osoba', 'rozwiniete', 'wstecz', 'naprzod', 'zakres', 'wiecejWstecz', 'wiecejNaprzod', 'rodzenstwo', 'pokolenWstecz', 'pokolenNaprzod'] as const
+    // 25.12: zapamiętane przy otwarciu pełnego ekranu (także gałęzie rozwinięte na karcie), dla drzew we wpisach też – na pełnym
+    // ekranie można przejść do innej osoby, a strona ma zostać przy swojej.
+    const stanDrzewa = () => ({ html: przew.innerHTML, opis: przew.getAttribute('aria-label') ?? '', tekst: fig.querySelector(':scope > .dr-tekst')?.outerHTML ?? null, dane: Object.fromEntries(KLUCZE.map((k) => [k, fig.dataset[k] ?? ''])), rozwiniete })
+    let poczatek: ReturnType<typeof stanDrzewa> | null = null
+    let zmienione = false
     const przywrocPoczatek = () => {
-        if (!poczatek || KLUCZE.every((k) => (fig.dataset[k] ?? '') === poczatek.dane[k])) return
+        if (!poczatek || !zmienione) return
         przew.innerHTML = poczatek.html
+        przew.setAttribute('aria-label', poczatek.opis)
+        tytul.textContent = poczatek.opis
         const t = fig.querySelector(':scope > .dr-tekst')
         if (t && poczatek.tekst) t.outerHTML = poczatek.tekst
         for (const k of KLUCZE) fig.dataset[k] = poczatek.dane[k]
+        rozwiniete = poczatek.rozwiniete
+        zmienione = false
         stanPrzyciskow()
         ustawKarty()
     }
@@ -215,6 +239,8 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
     let otwierajacy: HTMLElement | null = null
     const zamknij = () => {
         if (!fig.classList.contains('drzewo-pelne')) return
+        zamknijOkienko(false)
+        historia = []
         fig.classList.remove('drzewo-pelne')
         glowny.textContent = 'pełny ekran ⤢'
         if (miejscePelnego) miejscePelnego.prepend(glowny)
@@ -225,12 +251,15 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
     }
     const otworz = () => {
         otwierajacy = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : glowny
+        poczatek = stanDrzewa()
         fig.classList.add('drzewo-pelne')
+        ustawPowrot()
         glowny.textContent = 'zamknij ✕'
         if (miejscePelnego) pasek.append(glowny)
         document.body.style.overflow = 'hidden'
         fig.requestFullscreen?.().catch(() => {})
-        requestAnimationFrame(() => { wysrodkuj(przew); glowny.focus() })
+        // 25.12: kolumna nazw pokoleń zwinięta przed wyśrodkowaniem – na telefonie zwężała się po nim i osoba uciekała pod kolumnę
+        requestAnimationFrame(() => { zwinPokolenia(); wysrodkuj(przew); glowny.focus() })
     }
     const przelacz = () => (fig.classList.contains('drzewo-pelne') ? zamknij() : otworz())
     glowny.addEventListener('click', przelacz)
@@ -240,31 +269,163 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
         window.setTimeout(() => { if (komunikat.textContent === tekst) komunikat.textContent = '' }, 3000)
     }
 
-    // nowe drzewo z serwera na pełnym ekranie (krok 1, rodzeństwo) w miejsce obecnego
-    const wczytaj = async (p: ParametryDrzewa) => {
-        if (zajety || !fig.dataset.osoba) return
+    // nowe drzewo z serwera (krok 1, rodzeństwo, gałąź z plakietki, inna osoba w środku) w miejsce obecnego.
+    // kotwica – osoba, przy której kliknięto: zostaje w tym samym miejscu okna; bez niej drzewo staje na osobie w środku
+    const kartaOsoby = (id: string) => przew.querySelector<HTMLElement>(`.dr-karta[data-id="${CSS.escape(id)}"]`)
+    const wczytaj = async (p: ParametryDrzewa, zm: { osoba?: string; rozwin?: string[]; kotwica?: string } = {}): Promise<boolean> => {
+        const osoba = zm.osoba ?? fig.dataset.osoba, rozwin = zm.rozwin ?? rozwiniete
+        if (zajety || !osoba) return false
         zajety = true
         stanPrzyciskow()
-        const q = new URLSearchParams({ wstecz: String(p.wstecz), naprzod: String(p.naprzod), zakres: p.zakres, ...(wTabeli ? { tabela: '1' } : {}) })
+        let udane = false
+        const q = new URLSearchParams({ wstecz: String(p.wstecz), naprzod: String(p.naprzod), zakres: p.zakres, ...(wTabeli ? { tabela: '1' } : {}), ...(rozwin.length ? { rozwin: rozwin.join(',') } : {}) })
         try {
-            const r = await fetch(`/api/drzewo/${encodeURIComponent(fig.dataset.osoba)}?${q}`, { cache: 'no-store' })
+            const r = await fetch(`/api/drzewo/${encodeURIComponent(osoba)}?${q}`, { cache: 'no-store' })
             if (!r.ok) throw new Error(String(r.status))
             const t = document.createElement('template')
             t.innerHTML = await r.text()
             const nowa = t.content.querySelector<HTMLElement>('figure.drzewo')
             const nowyPrzew = nowa?.querySelector(':scope > .dr-przewijanie')
             if (!nowa || !nowyPrzew) throw new Error('brak drzewa')
+            const przed = zm.kotwica ? kartaOsoby(zm.kotwica)?.getBoundingClientRect() : undefined
+            const byly = new Set(karty().map((k) => k.dataset.id))
             przew.replaceChildren(...nowyPrzew.childNodes)
             const tekst = nowa.querySelector(':scope > .dr-tekst')
             if (tekst) fig.querySelector(':scope > .dr-tekst')?.replaceWith(tekst)
             for (const k of KLUCZE) fig.dataset[k] = nowa.dataset[k] ?? ''
+            const opis = nowyPrzew.getAttribute('aria-label') ?? 'drzewo'
+            przew.setAttribute('aria-label', opis)
+            tytul.textContent = opis
+            rozwiniete = rozwin
+            zmienione = true
+            udane = true
             ustawKarty()
-            requestAnimationFrame(() => wysrodkuj(przew, true))
+            const po = zm.kotwica && przed ? kartaOsoby(zm.kotwica) : null
+            if (po && przed) {
+                const teraz = po.getBoundingClientRect()
+                przew.scrollLeft += teraz.left - przed.left
+                przew.scrollTop += teraz.top - przed.top
+                pokazNowe(po, karty().filter((k) => !byly.has(k.dataset.id)))
+            } else requestAnimationFrame(() => wysrodkuj(przew, true))
         } catch {
             pokazKomunikat('nie udało się wczytać – spróbuj jeszcze raz')
         }
         zajety = false
         stanPrzyciskow()
+        return udane
+    }
+    /** po rozwinięciu gałęzi: gdy żadnej nowej karty nie widać, okno dojeżdża do najbliższej */
+    const pokazNowe = (przy: HTMLElement, nowe: HTMLElement[]) => {
+        if (!nowe.length) return
+        const okno = przew.getBoundingClientRect(), a = przy.getBoundingClientRect()
+        const lewa = okno.left + (przew.querySelector('.dr-pokol')?.getBoundingClientRect().width ?? 0)
+        const wOknie = (r: DOMRect) => r.left >= lewa && r.right <= okno.right && r.top >= okno.top && r.bottom <= okno.bottom
+        const rr = nowe.map((k) => k.getBoundingClientRect())
+        if (rr.some(wOknie)) return
+        const odl = (r: DOMRect) => Math.hypot(r.left - a.left, r.top - a.top)
+        const cel = rr.sort((x, y) => odl(x) - odl(y))[0]
+        const dx = cel.left < lewa ? cel.left - lewa - 12 : cel.right > okno.right ? cel.right - okno.right + 12 : 0
+        const dy = cel.top < okno.top ? cel.top - okno.top - 12 : cel.bottom > okno.bottom ? cel.bottom - okno.bottom + 12 : 0
+        przewinO(przew, { left: dx, top: dy })
+    }
+    const rozwinGalaz = async (t: string) => {
+        const id = t.slice(2), okienko = !!okno
+        if (await wczytaj(biezace(), { rozwin: [...rozwiniete.filter((x) => x !== t), t], kotwica: id }) && !okienko) kartaOsoby(id)?.focus({ preventScroll: true })
+    }
+    zwin.addEventListener('click', () => { void wczytaj(biezace(), { rozwin: [], kotwica: fig.dataset.osoba }).then((ok) => { if (ok) kartaOsoby(fig.dataset.osoba ?? '')?.focus({ preventScroll: true }) }) })
+
+    // ---------- pełny ekran: okienko osoby i inna osoba w środku (życzenie właściciela 25.12) ----------
+    let historia: { id: string; nazwa: string; rozwin: string[] }[] = []
+    const ustawPowrot = () => {
+        const o = historia.at(-1)
+        powrot.hidden = !o
+        const opis = o ? `wróć do drzewa: ${o.nazwa}` : 'wróć'
+        powrot.title = opis
+        powrot.setAttribute('aria-label', opis)
+    }
+    const nazwaKarty = (id: string) => kartaOsoby(id)?.querySelector('.dr-imie')?.textContent ?? ''
+    const doSrodka = async (id: string) => {
+        const byla = { id: fig.dataset.osoba ?? '', nazwa: nazwaKarty(fig.dataset.osoba ?? ''), rozwin: rozwiniete }
+        if (!(await wczytaj(biezace(), { osoba: id, rozwin: [] }))) return
+        historia.push(byla)
+        ustawPowrot()
+        pokazOkienko(id)
+    }
+    powrot.addEventListener('click', () => {
+        const o = historia.at(-1)
+        if (!o) return
+        void wczytaj(biezace(), { osoba: o.id, rozwin: o.rozwin }).then((ok) => {
+            if (!ok) return
+            historia.pop()
+            ustawPowrot()
+            zamknijOkienko(false)
+            ;(powrot.hidden ? kartaOsoby(o.id) : powrot)?.focus({ preventScroll: true })
+        })
+    })
+
+    let okno: HTMLElement | null = null
+    const zamknijOkienko = (fokus: boolean) => {
+        if (!okno) return
+        const id = okno.dataset.osobaOkna ?? ''
+        okno.remove()
+        okno = null
+        przew.querySelector('.dr-wybrana')?.classList.remove('dr-wybrana')
+        if (fokus) kartaOsoby(id)?.focus({ preventScroll: true })
+    }
+    /** Okienko pod drzewem: kto to jest, z kim jest połączony i co można z nim zrobić. */
+    const pokazOkienko = (id: string) => {
+        const k = kartaOsoby(id)
+        if (!k) { zamknijOkienko(false); return }
+        zamknijOkienko(false)
+        const nazwa = nazwaKarty(id)
+        const o = document.createElement('section')
+        o.className = 'dr-okienko'
+        o.dataset.osobaOkna = id
+        o.setAttribute('aria-label', `wybrana osoba: ${nazwa}`)
+        const nagl = document.createElement('p')
+        nagl.className = 'dr-okienko-nagl'
+        const b = document.createElement('b')
+        b.textContent = nazwa
+        nagl.append(b, ` ${k.querySelector('.dr-lata')?.textContent ?? ''}`)
+        const x = przycisk('×', 'zamknij okienko osoby', 'dr-okienko-x')
+        x.addEventListener('click', () => zamknijOkienko(true))
+        const opis = document.createElement('p')
+        opis.className = 'dr-okienko-opis'
+        opis.textContent = k.dataset.krewni || 'bez krewnych w drzewie'
+        const akcje = document.createElement('div')
+        akcje.className = 'dr-okienko-akcje'
+        if (id !== fig.dataset.osoba) {
+            const s = przycisk('ustaw w środku', undefined, 'k-btn k-btn--s dr-okienko-srodek')
+            s.addEventListener('click', () => { void doSrodka(id) })
+            akcje.append(s)
+        }
+        // te same rozwinięcia co plakietki przy karcie – tu słowami i z dużym polem dotyku
+        for (const pl of przew.querySelectorAll<HTMLElement>('.dr-pl[data-rozwin]')) {
+            const t = pl.dataset.rozwin!
+            if (t.slice(2) !== id) continue
+            const napis = t[0] === 'd' ? 'dzieci' : t[0] === 'g' ? 'rodzice' : 'rodzeństwo'
+            const p = przycisk(`${napis} ${pl.textContent}`, undefined, 'k-btn k-btn--s dr-okienko-rozwin')
+            p.title = pl.title
+            p.addEventListener('click', () => { void rozwinGalaz(t).then(() => pokazOkienko(id)) })
+            akcje.append(p)
+        }
+        const a = document.createElement('a')
+        a.className = 'k-btn k-btn--s'
+        a.href = `/osoby/${encodeURIComponent(id)}`
+        a.textContent = 'karta osoby →'
+        a.addEventListener('click', (e) => {
+            if (!opcje.otworz || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+            e.preventDefault()
+            zamknij()
+            opcje.otworz(a.getAttribute('href')!)
+        })
+        akcje.append(a)
+        o.append(nagl, x, opis, akcje)
+        fig.append(o)
+        okno = o
+        k.classList.add('dr-wybrana')
+        requestAnimationFrame(() => { if (k.isConnected) pokazKarte(k) })
+        ;(akcje.querySelector<HTMLElement>('button, a'))?.focus({ preventScroll: true })
     }
 
     const biezace = (): ParametryDrzewa => ({
@@ -315,6 +476,8 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
         else if (a.bottom > b.bottom - 8) przew.scrollTop += a.bottom - (b.bottom - 8)
     }
     const naStrzalke = (e: KeyboardEvent) => {
+        // osoba w środku nie jest odnośnikiem – na pełnym ekranie Enter i tak otwiera jej okienko
+        if (e.key === 'Enter' && fig.classList.contains('drzewo-pelne') && (e.target as Element).matches('.dr-glowna')) { e.preventDefault(); pokazOkienko((e.target as HTMLElement).dataset.id!); return }
         if (!STRZALKI.includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
         const z = (e.target as Element).closest<HTMLElement>('.dr-karta[data-id]')
         if (!z) return
@@ -332,11 +495,17 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
     }
     // PK: klik albo Enter na osobie – karta osoby z przejściem strony (z Ctrl/⌘/Shift/środkowym przyciskiem – jak zwykły odnośnik)
     const naKlik = (e: MouseEvent) => {
+        const pl = (e.target as Element).closest<HTMLElement>('.dr-pl[data-rozwin]')
+        if (pl && !e.defaultPrevented) { e.preventDefault(); void rozwinGalaz(pl.dataset.rozwin!).then(() => { if (okno) pokazOkienko(okno.dataset.osobaOkna!) }); return }
+        // na pełnym ekranie osoba otwiera okienko, nie swoją stronę
+        if (fig.classList.contains('drzewo-pelne') && !e.defaultPrevented && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+            const k = (e.target as Element).closest<HTMLElement>('.dr-karta[data-id]')
+            if (k) { e.preventDefault(); pokazOkienko(k.dataset.id!); return }
+        }
         if (!opcje.otworz || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
         const a = (e.target as Element).closest<HTMLAnchorElement>('a.dr-karta[href]')
         if (!a || !przew.contains(a)) return
         e.preventDefault()
-        if (fig.classList.contains('drzewo-pelne')) zamknij()
         opcje.otworz(a.getAttribute('href')!)
     }
     przew.addEventListener('keydown', naStrzalke)
@@ -346,7 +515,7 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
 
     const klawisz = (e: KeyboardEvent) => {
         if (!fig.classList.contains('drzewo-pelne')) return
-        if (e.key === 'Escape') zamknij()
+        if (e.key === 'Escape') { if (okno) zamknijOkienko(true); else zamknij() }
         else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '+' || e.key === '=')) krokSkali(1)
         else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '-' || e.key === '_')) krokSkali(-1)
     }
@@ -387,6 +556,7 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
         przew.removeEventListener('keydown', naStrzalke)
         przew.removeEventListener('focusin', naFokus)
         przew.removeEventListener('click', naKlik)
+        okno?.remove()
         pasek.remove()
         glowny.remove()
         podpis?.remove()

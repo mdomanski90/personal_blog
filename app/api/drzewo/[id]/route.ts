@@ -1,8 +1,9 @@
 import { poziomCzytelnika } from '@/lib/archiwum'
 import { stanOsob } from '@/lib/osoby/dane'
-import { drzewoHtml, MAKS_POKOLEN, type ZakresDrzewa } from '@/lib/osoby/drzewo'
+import { drzewoHtml, MAKS_POKOLEN, rozwinieciaZAdresu, type ZakresDrzewa } from '@/lib/osoby/drzewo'
 
-// Drzewo osoby z większą liczbą pokoleń – doczytywane na pełnym ekranie (DrzewaLinie).
+// Drzewo osoby z większą liczbą pokoleń – doczytywane na pełnym ekranie (DrzewaLinie):
+// kolejne pokolenia, gałęzie z plakietek (?rozwin=d.<id>) i inna osoba w środku.
 // Widoczność jak na stronie: czytelnik dostaje tylko to, co może zobaczyć.
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +14,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const z = q.get('zakres')
     const zakres: ZakresDrzewa = z === 'linia' || z === 'rodzenstwo' ? z : 'malzonkowie'
     const poziom = await poziomCzytelnika()
-    const html = drzewoHtml(await stanOsob(), id, { wstecz: liczba('wstecz'), naprzod: liczba('naprzod'), zakres, wTabeli: q.get('tabela') === '1' }, poziom)
+    const html = drzewoHtml(await stanOsob(), id, { wstecz: liczba('wstecz'), naprzod: liczba('naprzod'), zakres, wTabeli: q.get('tabela') === '1', rozwin: rozwinieciaZAdresu(q.get('rozwin')) }, poziom)
     if (!html) return new Response('Nie znaleziono', { status: 404 })
     return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' } })
 }

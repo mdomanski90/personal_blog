@@ -7,6 +7,7 @@
 // wybranej osoby (podstawy: lata, urodzenie, zgon, rodzice, małżonek, dzieci, rodzeństwo); domyślnie otwarty, można schować.
 
 import * as React from 'react'
+import { useRouter } from 'next/navigation'
 import { Link, useTransitionRouter } from 'next-view-transitions'
 import { normalizuj, odmiana } from '@/lib/tekst'
 import { animuj, przewinO } from '@/lib/ruch'
@@ -17,7 +18,7 @@ import PanelPlanu, { CalyPanelu, CzescPanelu, WierszPanelu } from '@/app/compone
 import { przygotuj } from '@/app/components/DrzewaLinie'
 
 export interface OsobaPanelu {
-    id: string; nazwa: string; katalog: string; plec: string; lata: string; ur: string; zm: string
+    id: string; nazwa: string; katalog: string; krewni: string; plec: string; lata: string; ur: string; zm: string
     rodzice: string[]; malzonkowie: string[]; dzieci: string[]; rodzenstwo: string[]; szukaj: string
 }
 type Zakladka = 'drzewo' | 'lista'
@@ -47,12 +48,16 @@ interface Wlasciwosci {
 }
 
 function useIdz() {
-    const router = useTransitionRouter()
+    const przejscie = useTransitionRouter()
+    const zwykly = useRouter()
     return React.useCallback((zm: Record<string, string | null>) => {
         const u = new URLSearchParams(window.location.search)
         for (const [k, v] of Object.entries(zm)) { if (v === null) u.delete(k); else u.set(k, v) }
-        router.push(`/osoby/drzewo?${u.toString()}`, { scroll: false } as never)
-    }, [router])
+        // na pełnym ekranie bez przejścia strony – rama zostaje, zmienia się samo drzewo (25.12)
+        const adres = `/osoby/drzewo?${u.toString()}`
+        if (document.querySelector('.drzewo-aplet.plan-aplet--pelny')) zwykly.push(adres, { scroll: false })
+        else przejscie.push(adres, { scroll: false } as never)
+    }, [przejscie, zwykly])
 }
 
 export default function PrzegladarkaDrzewa(w: Wlasciwosci) {
@@ -83,7 +88,8 @@ export default function PrzegladarkaDrzewa(w: Wlasciwosci) {
                     {pokolenia.rozw > 0 && <span className="dok-grupa"><button type="button" onClick={() => idz({ rozwin: null })}>zwiń dołożonych ({pokolenia.rozw})</button></span>}
                 </>
             )}>
-            <WidokDrzewa {...w} ustawPokolenia={ustawPokolenia} />
+            {/* klucz na widoku, nie na ramie: nowa osoba w środku albo inna liczba pokoleń nie wychodzi z pełnego ekranu (25.12) */}
+            <WidokDrzewa key={`${w.od}-${boczni}-${rodzenstwo}-${w.wstecz}-${w.naprzod}`} {...w} ustawPokolenia={ustawPokolenia} />
         </RamaPrzegladarki>
     )
 }
@@ -238,7 +244,7 @@ function WidokDrzewa({ html, osoby, od, rody, ustawPokolenia }: Wlasciwosci & { 
                 {wyniki.map((o) => (
                     <li key={o.id}>
                         <button type="button" className="plan-panel-wynik" onClick={() => wybierzWynik(o.id)}>
-                            <span>{o.katalog}</span>
+                            <span>{o.katalog}{o.krewni && <span className="wynik-krewni">{o.krewni}</span>}</span>
                             <span className="plan-panel-wynik-nr">{o.lata}{naDrzewie.has(o.id) ? ' · na drzewie' : ' · ustaw w środku →'}</span>
                         </button>
                     </li>
@@ -248,6 +254,13 @@ function WidokDrzewa({ html, osoby, od, rody, ustawPokolenia }: Wlasciwosci & { 
     ) : os ? (
         <>
             <CzescPanelu tytul={os.nazwa}><Link href={`/osoby/${os.id}`} className="odn">karta osoby →</Link></CzescPanelu>
+            {/* 25.12: przycisk na górze karty – na telefonie widać go bez przewijania panelu */}
+            {os.id !== od && (
+                <CalyPanelu>
+                    <button type="button" className="k-btn k-btn--s" onClick={() => doSrodka(os.id)}>ustaw w środku drzewa</button>
+                    {!naDrzewie.has(os.id) && <p className="plan-panel-drobne">Tej osoby nie ma w obecnym widoku drzewa – „ustaw w środku” pokaże jej rodzinę.</p>}
+                </CalyPanelu>
+            )}
             <WierszPanelu e="lata życia">{os.lata}</WierszPanelu>
             <WierszPanelu e="urodzenie">{os.ur}</WierszPanelu>
             <WierszPanelu e="zgon">{os.zm}</WierszPanelu>
@@ -255,13 +268,6 @@ function WidokDrzewa({ html, osoby, od, rody, ustawPokolenia }: Wlasciwosci & { 
             <WierszPanelu e={os.malzonkowie.length > 1 ? 'małżonkowie' : os.plec === 'K' ? 'mąż' : os.plec === 'M' ? 'żona' : 'małżonek'}>{pastylki(os.malzonkowie)}</WierszPanelu>
             <WierszPanelu e="dzieci">{pastylki(os.dzieci)}</WierszPanelu>
             <WierszPanelu e="rodzeństwo">{pastylki(os.rodzenstwo)}</WierszPanelu>
-            <CalyPanelu>
-                <span className="plan-panel-przyciski">
-                    {os.id !== od && <button type="button" className="k-btn k-btn--s" onClick={() => doSrodka(os.id)}>ustaw w środku drzewa</button>}
-                    <Link href={`/osoby/${os.id}`} className="k-btn k-btn--s">karta osoby →</Link>
-                </span>
-                {!naDrzewie.has(os.id) && <p className="plan-panel-drobne">Tej osoby nie ma w obecnym widoku drzewa – „ustaw w środku” pokaże jej rodzinę.</p>}
-            </CalyPanelu>
             {rody.length > 0 && (
                 <>
                     <CzescPanelu tytul="inne części drzewa" />
@@ -280,7 +286,7 @@ function WidokDrzewa({ html, osoby, od, rody, ustawPokolenia }: Wlasciwosci & { 
             <PasekPanelu tytul={tytulCzesci} />
             <div className="plan-aplet-mapa drzewo-aplet-obszar" onKeyDown={klawisz}>
                 <div ref={drzewoRef} className="ot-drzewo drzewo-aplet-drzewo" data-drzewo-wlasne="" dangerouslySetInnerHTML={{ __html: html }} />
-                <div className="plan-wskazowka">{wskazowkaPrzyblizenia('kliknij – karta w panelu')}</div>
+                <div className="plan-wskazowka">{wskazowkaPrzyblizenia('kliknij – karta w panelu · ↓ 3 pok. – rozwiń dalej')}</div>
             </div>
             <div className="plan-aplet-panel">
                 <PanelPlanu tytul={tytulCzesci} szukaj={szukaj} ustawSzukaj={ustawSzukaj} naSzukaj={() => { if (wyniki[0]) wybierzWynik(wyniki[0].id) }}

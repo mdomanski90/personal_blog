@@ -7,6 +7,7 @@ import { stanOsob } from '@/lib/osoby/dane'
 import { drzewoHtml, rozwinieciaZAdresu } from '@/lib/osoby/drzewo'
 import { DOMYSLNE_CALEGO_DRZEWA, parametryDrzewa } from '@/lib/osoby/drzewo-adres'
 import { lataZycia, nazwaOsoby, nazwaOsobyKatalog, zdarzenie } from '@/lib/osoby/model'
+import { opisKrewnych } from '@/lib/osoby/krewni'
 import { osobaWSrodku, rodyDrzewa } from '@/lib/osoby/rody'
 import { normalizuj } from '@/lib/tekst'
 import { Strona, TytulStrony } from '../../components/Uklad'
@@ -39,7 +40,7 @@ export default async function CaleDrzewo({ searchParams }: { searchParams: Promi
         const fr = rel?.rodzice[0]
         const miejsce = zdarzenie(x, 'urodzenie', 'chrzest')?.miejsce?.split(',')[0] ?? ''
         return {
-            id: x.id, nazwa: nazwaOsoby(x), katalog: nazwaOsobyKatalog(x), plec: x.plec, lata: lataZycia(x),
+            id: x.id, nazwa: nazwaOsoby(x), katalog: nazwaOsobyKatalog(x), krewni: opisKrewnych(s, x.id, widac), plec: x.plec, lata: lataZycia(x),
             ur: opisZd(x, 'urodzenie', 'chrzest'), zm: opisZd(x, 'zgon', 'pogrzeb'),
             rodzice: fr ? [fr.maz, fr.zona].filter(jest) : [],
             malzonkowie: (rel?.malzenstwa ?? []).map((f) => (f.maz === x.id ? f.zona : f.maz)).filter(jest),
@@ -53,7 +54,7 @@ export default async function CaleDrzewo({ searchParams }: { searchParams: Promi
         <Strona uklad="przegladarka">
             <TytulStrony sciezka={[{ tekst: 'osoby', href: '/osoby' }]} obok={[{ tekst: 'osoby', href: '/osoby', przed: true }]}>całe drzewo</TytulStrony>
             <p className="przegladarka-opis">Wszystkie powiązania między osobami w jednym widoku: przodkowie ze strony ojca (po lewej) i matki (po prawej), rodzeństwo rodziców z rodzinami, kuzynostwo, rodzeństwo i potomkowie. Kliknij osobę – jej karta otworzy się w panelu obok; drzewo przesuwasz suwakami albo przeciągając.</p>
-            {o && <PrzegladarkaDrzewa key={`${od}-${boczni}-${zakres}-${p.wstecz}-${p.naprzod}`} html={html} osoby={osoby} od={o.id}
+            {o && <PrzegladarkaDrzewa html={html} osoby={osoby} od={o.id}
                 rody={rody.length > 1 ? rody.map((r) => ({ id: r.korzen, nazwa: r.nazwa, osob: r.osob })) : []}
                 wstecz={p.wstecz} naprzod={p.naprzod} boczni={boczni} rodzenstwo={zakres === 'rodzenstwo'} />}
         </Strona>

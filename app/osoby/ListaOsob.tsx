@@ -22,7 +22,7 @@ import { PastylkaFiltra, PastylkaOsoby, RzadFiltrow, WybraneFiltry } from '@/app
 /** Ile pierwszych liter katalogu jest rozwiniętych na starcie – decyzja 18.11: żadna (wcześniej, 16.11: A i B). */
 const ROZWINIETE_LITERY = 0
 
-export interface OsobaNaLiscie { id: string; nazwa: string; plec: string; opis: string; biogram?: string; litera: string; szukaj: string }
+export interface OsobaNaLiscie { id: string; nazwa: string; plec: string; opis: string; /** najbliższa rodzina – pokazywana w wynikach szukania */ krewni: string; biogram?: string; litera: string; szukaj: string }
 export interface KragNaLiscie { id: string; nazwa: string; opis: string; ile: number }
 
 const BEZ_FILTROW: FiltryOsob = { zajecie: '', miejsce: '', zwiazek: '', wyznanie: '' }
@@ -159,6 +159,8 @@ export default function ListaOsob({ osoby, kregi, krag, filtry = BEZ_FILTROW, op
                                     <PastylkaOsoby href={`/osoby/${o.id}`} plec={o.plec}>{o.nazwa}</PastylkaOsoby>
                                     {o.opis && <span className="text-[var(--tekst-opis)]"> {o.opis}</span>}
                                     {o.biogram !== undefined && <span className="osoba-biogram"> · {o.biogram || 'biogram'}</span>}
+                                    {/* 25.12: przy szukaniu widać, z kim osoba jest połączona – kilka osób bywa o tym samym nazwisku */}
+                                    {szuka && o.krewni && <span className="wynik-krewni">{o.krewni}</span>}
                                 </li>
                             ))}
                         </ul>

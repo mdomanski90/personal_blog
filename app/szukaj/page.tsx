@@ -3,7 +3,9 @@ import { Link } from 'next-view-transitions'
 import { redirect } from 'next/navigation'
 import { parsujNr } from '@/lib/katalog/model'
 import { adresNumeru } from '@/lib/katalog/widocznosc'
-import { poziomCzytelnika, szukaj } from '@/lib/archiwum'
+import { poziomCzytelnika, szukaj, widoczne } from '@/lib/archiwum'
+import { stanOsob } from '@/lib/osoby/dane'
+import { opisKrewnych } from '@/lib/osoby/krewni'
 import { krotszeZapytanie } from '@/lib/szukanie'
 import { adresFiltrow, wartosc, type Parametry } from '@/lib/adres-filtrow'
 import { stronicuj } from '@/lib/stronicowanie'
@@ -25,7 +27,10 @@ export default async function Szukaj({ searchParams }: { searchParams: Promise<P
     const nrKat = parsujNr(q)
     const adresKat = nrKat ? await adresNumeru(nrKat, await poziomCzytelnika()) : null
     if (adresKat) redirect(adresKat)
-    const wszystkie = q ? await szukaj(q, await poziomCzytelnika()) : []
+    const poziom = await poziomCzytelnika()
+    const wszystkie = q ? await szukaj(q, poziom) : []
+    const s = await stanOsob()
+    const krewni = (w: { rodzaj: string; id: string }) => (w.rodzaj === 'osoba' && s.drzewo.osoby.has(w.id) ? opisKrewnych(s, w.id, (x) => widoczne(s.widocznosc(x), poziom)) : '')
     const filtr = filtrZParametru(wartosc(sp.rodzaj))
     const wybrane = wszystkie.filter((w) => pasujeDoFiltra(w.rodzaj, filtr))
     const strona = /^\d{1,5}$/.test(wartosc(sp.strona)) ? Number(wartosc(sp.strona)) : 1
@@ -83,6 +88,8 @@ export default async function Szukaj({ searchParams }: { searchParams: Promise<P
                                 </div>
                                 {w.przez && <span className="szukaj-przez">powiązane z: {w.przez}</span>}
                                 {w.fragment && <p className="szukaj-fragment">{w.fragment}</p>}
+                                {/* 25.12: z kim osoba jest połączona (tylko krewni widoczni dla czytelnika) */}
+                                {krewni(w) && <p className="szukaj-fragment">{krewni(w)}</p>}
                             </li>
                         ))}
                     </ul>

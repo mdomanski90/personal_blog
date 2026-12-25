@@ -7,6 +7,7 @@ import { wczytajKregi, kluczMiejsca } from '@/lib/kregi'
 import { bezNawiasow } from '@/lib/odnosniki'
 import { stanOsob } from '@/lib/osoby/dane'
 import { fasetyOsoby, filtryZAdresu, opcjeFiltrow, opisOsoby, pasujeDoFiltrow, type FasetyOsoby } from '@/lib/osoby/fasety'
+import { opisKrewnych } from '@/lib/osoby/krewni'
 import { lataZycia, nazwaOsobyKatalog, type Osoba } from '@/lib/osoby/model'
 import { funkcjeOsoby } from '@/lib/parafie-powiazania'
 import { miejscaGrobowOsob } from '@/lib/plany/serwer'
@@ -59,7 +60,7 @@ export default async function Osoby({ searchParams }: { searchParams: Promise<Re
             const b = bio.get(o.id)
             return {
                 id: o.id, nazwa: nazwaOsobyKatalog(o), plec: o.plec, litera: (o.nazwisko || '?').charAt(0).toLocaleUpperCase('pl'),
-                opis: opisOsoby(o, f, filtry),
+                opis: opisOsoby(o, f, filtry), krewni: opisKrewnych(s, o.id, (x) => widoczne(s.widocznosc(x), poziom)),
                 ...(b ? { biogram: b.lead } : {}),
                 // PPL-07: pełny biogram, zajęcia, miejscowości i warianty zapisu (cyrylica ↔ łacinka – ta sama postać w ListaOsob)
                 szukaj: normalizujDoSzukania(`${o.imiona} ${o.nazwisko} ${(o.inneNazwiska ?? []).join(' ')} ${(o.inneZapisy ?? []).join(' ')} ${o.przydomek ?? ''} ${lataZycia(o)} ${f.miejsca.map((m) => m.nazwa).join(' ')} ${f.zajecia.map((z) => z.nazwa).join(' ')} ${b?.lead ?? ''} ${b?.pelny ?? ''}`),

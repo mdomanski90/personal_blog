@@ -56,9 +56,9 @@ test('plakietki: rodzeństwo dziadka poza widokiem (+1), teść poza widokiem (�
     const h = drzewoHtml(stan(), 'ja', { ...op, boczni: true }, 'publiczne')
     assert.ok(!karty(h).includes('stryjDziadka'))
     assert.match(h, /class="dr-pl dr-pl-b"[^>]*>\+1</)
-    assert.match(h, /class="dr-pl dr-pl-g"[^>]*>↑</)
+    assert.match(h, /class="dr-pl dr-pl-g"[^>]*>↑ 1 pok\.</)
     assert.doesNotMatch(h, /class="dr-pl dr-pl-d"/, 'dzieci przodków są przy ich dziecku jako +N, nie ↓N u przodka')
-    assert.match(h, /poza widokiem: rodzice, rodzeństwo 1/, 'czytnik ekranu dostaje to samo słowami')
+    assert.match(h, /poza widokiem: rodzice \(w górę 1 pokolenie\)/, 'czytnik ekranu dostaje to samo słowami')
 })
 
 test('osoba ukryta: szara karta, bez plakietek i bez liczenia jej krewnych (zasada 1.6)', () => {
@@ -68,10 +68,12 @@ test('osoba ukryta: szara karta, bez plakietek i bez liczenia jej krewnych (zasa
     assert.ok(!karty(h).includes('stryjenka') && !karty(h).includes('kuzyn'), 'małżonek i dzieci osoby ukrytej się nie pojawiają')
 })
 
-test('karta osoby (bez opcji): układ jak dotąd – bez wujostwa, kuzynostwa, plakietek i podziału', () => {
+// 25.12: plakietki z liczbą pokoleń są też na karcie osoby (wcześniej tylko na całym drzewie)
+test('karta osoby (bez opcji): układ jak dotąd – bez wujostwa, kuzynostwa i podziału, z plakietkami', () => {
     const h = drzewoHtml(stan(), 'ja', op, 'publiczne')
     for (const id of ['stryj', 'kuzyn', 'wuj', 'siostrzeniec']) assert.ok(!karty(h).includes(id), id)
-    assert.doesNotMatch(h, /class="dr-pl |dr-podzial|dr-boczna|dr-strona/)
+    assert.doesNotMatch(h, /dr-podzial|dr-boczna|dr-strona/)
+    assert.match(h, /data-rozwin="b\.ojciec"[^>]*>\+1</)
 })
 
 // DRZ-11/12/13 (19.11): rozwinięcie w miejscu, dwoje małżonków, nieprzezroczyste karty boczne
@@ -85,7 +87,7 @@ test('rozwinięcia z adresu: g/b/d i id, złe pozycje pominięte, bez powtórze�
 
 test('plakietka to przycisk z opisem; rozwinięcie rodzeństwa dziadka – w miejscu, reszta bez ruchu', () => {
     const przed = drzewoHtml(stan(), 'ja', { ...op, boczni: true }, 'publiczne')
-    assert.match(przed, /<button type="button" class="dr-pl dr-pl-b"[^>]*data-rozwin="b\.dziadek"[^>]*aria-label="dziadek A: pokaż rodzeństwo \(1\)"/)
+    assert.match(przed, /<button type="button" class="dr-pl dr-pl-b"[^>]*data-rozwin="b\.dziadek"[^>]*aria-label="\+1 dziadek A: pokaż rodzeństwo \(1\)"/)
     const po = drzewoHtml(stan(), 'ja', { ...op, boczni: true, rozwin: [{ r: 'b', id: 'dziadek' }] }, 'publiczne')
     assert.ok(karty(po).includes('stryjDziadka'))
     assert.match(po, /class="dr-karta dr-M dr-boczna"[^>]*data-id="stryjDziadka"/)
@@ -129,4 +131,28 @@ test('z rodzinami: brat po lewej z tą samą żoną co osoba – drzewo się rys
     const s: StanOsob = { drzewo, relacje: indeksRelacji(drzewo), lata: new Map(), zyje: () => false, widocznosc: () => 'publiczne' }
     const h = drzewoHtml(s, 'ja', { ...op, boczni: true }, 'publiczne')
     for (const id of ['brat', 'ja', 'zona', 'syn']) assert.ok(karty(h).includes(id), id)
+})
+
+// życzenie właściciela 25.12: przy osobie liczba pokoleń, które da się jeszcze rozwinąć – na każdym drzewie
+const plakietka = (h: string, r: string) => h.match(new RegExp(`data-rozwin="${r}"[^>]*>([^<]*)<`))?.[1]
+test('plakietka ↓ mówi, ile pokoleń jest jeszcze w dół, ↑ – ile w górę; rozwinięcie o jedno zmniejsza liczbę', () => {
+    const o = { wstecz: 0, naprzod: 0, zakres: 'malzonkowie' as const, wTabeli: true }
+    const h = drzewoHtml(stan(), 'pradziad', o, 'publiczne')
+    assert.equal(plakietka(h, 'd.pradziad'), '↓ 4 pok.')
+    assert.match(h, /pokaż dzieci \(2\) – w dół jeszcze 4 pokolenia/)
+    const r = drzewoHtml(stan(), 'pradziad', { ...o, rozwin: [{ r: 'd', id: 'pradziad' }] }, 'publiczne')
+    assert.equal(plakietka(r, 'd.pradziad'), undefined)
+    assert.equal(plakietka(r, 'd.dziadek'), '↓ 3 pok.')
+    assert.equal(plakietka(r, 'd.stryjDziadka'), undefined, 'bez dzieci – bez plakietki')
+    assert.equal(plakietka(drzewoHtml(stan(), 'syn', o, 'publiczne'), 'g.syn'), '↑ 4 pok.')
+})
+test('plakietka nie liczy pokoleń za osobą ukrytą, a opis krewnych na karcie jej nie wymienia', () => {
+    const h = drzewoHtml(stan(['ojciec']), 'pradziad', { wstecz: 0, naprzod: 1, zakres: 'malzonkowie', wTabeli: true }, 'publiczne')
+    assert.equal(plakietka(h, 'd.dziadek'), '↓ 2 pok.', 'dalej tylko stryj i jego syn')
+    const ja = drzewoHtml(stan(['ojciec']), 'ja', op, 'publiczne')
+    assert.match(ja, /data-id="ja"[^>]*data-krewni="matka: matka B · żona: zona E · dzieci: 1"/)
+})
+test('lista tekstowa (telefon): przy końcu gałęzi – ile pokoleń jest dalej', () => {
+    const h = drzewoHtml(stan(), 'pradziad', { wstecz: 0, naprzod: 1, zakres: 'malzonkowie', wTabeli: true }, 'publiczne')
+    assert.match(h, /dr-t-dalej"> ↓ jeszcze 3 pokolenia</)
 })

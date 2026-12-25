@@ -2,13 +2,16 @@
 // Na komputerze: przodkowie nad osobą, potomkowie pod nią, pokolenia w wierszach; na telefonie drzewo tekstowe.
 // Osoba, której czytelnik nie może zobaczyć (żyjąca, „dla bliskich”), to szara karta bez danych.
 // Opcja „boczni” (strona /osoby/drzewo): rodzeństwo ojca na lewo, matki na prawo – z małżonkami i dziećmi (kuzynostwo),
-// dzieci rodzeństwa osoby, krewni boczni bez wypełnienia, plakietki krewnych poza widokiem, podział „rodzina ojca / matki”.
+// dzieci rodzeństwa osoby, krewni boczni bez wypełnienia, podział „rodzina ojca / matki”.
+// Na każdym drzewie: plakietki krewnych poza widokiem z liczbą pokoleń, które da się jeszcze rozwinąć (25.12).
 
 import Markdoc from '@markdoc/markdoc'
 import type { Widocznosc } from '../archiwum'
 import { lataZycia, nazwaOsoby } from './model'
 import type { StanOsob } from './dane'
 import { MAKS_POKOLEN } from './drzewo-adres'
+import { licznikPokolen, opisKrewnych } from './krewni'
+import { odmiana } from '../tekst'
 
 export { MAKS_POKOLEN }
 
@@ -62,6 +65,7 @@ const KW = 124, KH = 60, MALZ = 22, RODZ = 12, GRUPA = 28, WIERSZ = 100, GORA = 
 /** DRZ-12: wolne rzędy nad przodkami na rozwinięcia „↑” (puste rzędy są potem obcinane) */
 const ZAPAS = 6
 const LEWA = 164, PRAWA = 16
+const POKOLENIA: [string, string, string] = ['pokolenie', 'pokolenia', 'pokoleń']
 
 interface KartaU { id: string | null; glowna?: boolean; x: number; r: number; /** małżonek tej osoby z drzewa (dla czytnika: „żona: …”) */ partner?: string; /** drugi z pary rodziców w rzędzie przodków – tylko dla strzałek (VIEW-06) */ para?: string }
 interface Jedn { karty: KartaU[]; x: number; szer: number; pad?: number }
@@ -111,7 +115,7 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
 
     // osoba z małżonkami: małżonek po prawej; przy kilku małżeństwach pierwszy po lewej, kolejni po prawej
     // (DRZ-11, 19.11: u każdej osoby, nie tylko głównej – inaczej kreska do dalszego małżonka biegła przez kartę bliższego)
-    const rM = wstecz + (op.boczni ? ZAPAS : 0)
+    const rM = wstecz + ZAPAS
     const jednOsoby = (x: string, r: number, glowna?: string) => {
         const sp = zMalzonkami && widac(x) ? malzenstwa(x).map((f) => (f.maz === x ? f.zona : f.maz)).filter(jest) : []
         const ids = sp.length > 1 ? [sp[0], x, ...sp.slice(1)] : [x, ...sp]
@@ -301,7 +305,7 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
     // reszty drzewa – nowa grupa kart staje w najbliższym wolnym miejscu swojego rzędu (środek drzewa i położenie
     // pozostałych kart bez zmian). Rozwinięcia w kolejności kliknięć; rozwinięty krewny może mieć własne plakietki.
     const zastosowane = new Set<string>()
-    if (boczni && op.rozwin?.length) {
+    if (op.rozwin?.length) {
         const karty = () => wiersze.flatMap((w) => (w ?? []).flatMap((g) => g.jedn.flatMap((j) => j.karty)))
         const jednW = () => wiersze.flatMap((w) => (w ?? []).flatMap((g) => g.jedn))
         const pokazana = (x: string) => karty().some((k) => k.id === x)
@@ -389,7 +393,9 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
     const ostatni = wiersze.length - 1
     const n = ostatni - pierwszy + 1
     const ox = (x: number) => Math.round((x - minX) * 10) / 10
-    const oy = (y: number) => y - pierwszy * WIERSZ
+    // 25.12: przy podpisach „rodzina ojca / matki” pierwszy rząd wyższy – plakietka „↑ 2 pok.” nie zasłania podpisu
+    const podpisy = podzial !== null ? 16 : 0
+    const oy = (y: number) => y - pierwszy * WIERSZ + podpisy
 
     // kreski: pion od łącznika do szyny nad dziećmi, szyna, piony do dzieci; szyny w jednym rzędzie nie nachodzą na siebie
     const sciezki: string[] = []
@@ -419,16 +425,20 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
         if (g > 0) return ['rodzice', 'dziadkowie', 'pradziadkowie', 'prapradziadkowie'][g - 1] ?? `${g}. pokolenie ↑`
         return ['dzieci', 'wnuki', 'prawnuki', 'praprawnuki'][-g - 1] ?? `${-g}. pokolenie ↓`
     }
-    // PK: krewni poza widokiem – plakietki przy karcie (↑ rodzice, +N rodzeństwo, ↓N dzieci)
+    // PK: krewni poza widokiem – plakietki przy karcie (↑ N pok., +N rodzeństwo, ↓ N pok.); od 25.12 na każdym drzewie
     const pokazane = new Set(wiersze.flatMap((w) => (w ?? []).flatMap((g) => g.jedn.flatMap((j) => j.karty.map((k) => k.id ?? undefined)))).filter(jest))
+    const pokolen = licznikPokolen(s, widac)
     const ukryci = (x: string) => {
-        if (!boczni || !widac(x)) return { g: false, b: 0, d: 0, opis: '' }
+        if (!widac(x)) return { g: 0, b: 0, d: 0, ileD: 0, opis: '' }
         const f = rodzice(x)
-        const g = !!f && [f.maz, f.zona].some((q) => jest(q) && !pokazane.has(q))
+        // liczba = pokolenia, które da się jeszcze rozwinąć (życzenie właściciela 25.12), po najdłuższej gałęzi poza widokiem
+        const najdalej = (l: string[], k: 'wstecz' | 'naprzod') => Math.max(0, ...l.map((q) => 1 + pokolen(q, k)))
+        const g = najdalej([f?.maz, f?.zona].filter(jest).filter((q) => !pokazane.has(q)), 'wstecz')
         const b = f ? f.dzieci.filter(jest).filter((c) => c !== x && !pokazane.has(c)).length : 0
-        const d = new Set(malzenstwa(x).flatMap((m) => m.dzieci).filter(jest).filter((c) => !pokazane.has(c))).size
-        const opis = [g && 'rodzice', b && `rodzeństwo ${b}`, d && `dzieci ${d}`].filter(Boolean).join(', ')
-        return { g, b, d, opis }
+        const dz = [...new Set(malzenstwa(x).flatMap((m) => m.dzieci).filter(jest).filter((c) => !pokazane.has(c)))]
+        const d = najdalej(dz, 'naprzod'), ileD = dz.length
+        const opis = [g && `rodzice (w górę ${odmiana(g, POKOLENIA)})`, b && `rodzeństwo ${b}`, d && `dzieci ${ileD} (w dół ${odmiana(d, POKOLENIA)})`].filter(Boolean).join(', ')
+        return { g, b, d, ileD, opis }
     }
     // DRZ-12: plakietka to przycisk „rozwiń w miejscu” (data-rozwin – obsługa w PrzegladarkaDrzewa)
     const plakietki = wiersze.flatMap((w) => (w ?? []).flatMap((gr) => gr.jedn.flatMap((j) => j.karty))).flatMap((k) => {
@@ -438,12 +448,12 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
         const kto = nazwaOsoby(s.drzewo.osoby.get(k.id)!)
         const st = (r: RodzajRozwiniecia, x: number, y: number, txt: string, opis: string) => new Tag('button', {
             type: 'button', class: `dr-pl dr-pl-${r}`, style: `left:${ox(x)}px;top:${oy(y)}px`, 'data-rozwin': `${r}.${k.id}`,
-            'aria-label': `${kto}: pokaż ${opis}`, title: `pokaż ${opis}`,
+            'aria-label': `${txt} ${kto}: pokaż ${opis}`, title: `pokaż ${opis}`,
         }, [txt])
-        if (u.g && k.r > 0) t.push(st('g', srodek(k), yGory(k.r), '↑', 'rodziców'))
+        if (u.g && k.r > 0) t.push(st('g', srodek(k), yGory(k.r), `↑ ${u.g} pok.`, `rodziców – w górę jeszcze ${odmiana(u.g, POKOLENIA)}`))
         if (u.b) t.push(st('b', k.x + KW - 6, yGory(k.r), `+${u.b}`, `rodzeństwo (${u.b})`))
         // ↓N tylko u krewnego z krwi poniżej przodków (u przodków ukryte dzieci to „+N” przy ich dziecku; u małżonka – przy współmałżonku)
-        if (u.d && !k.partner && (k.r >= rM || boczna.has(k.id))) t.push(st('d', srodek(k), yGory(k.r) + KH, `↓${u.d}`, `dzieci (${u.d})`))
+        if (u.d && !k.partner && (k.r >= rM || boczna.has(k.id))) t.push(st('d', srodek(k), yGory(k.r) + KH, `↓ ${u.d} pok.`, `dzieci (${u.ileD}) – w dół jeszcze ${odmiana(u.d, POKOLENIA)}`))
         return t
     })
     const kartaT = (k: KartaU): T => {
@@ -463,6 +473,7 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
             'data-rodzice': fr ? [fr.maz, fr.zona].filter(jest).join(' ') : '',
             'data-rodzina': fr ? `${fr.maz ?? ''}+${fr.zona ?? ''}` : '',
             'data-partner': k.partner ?? k.para ?? '',
+            'data-krewni': opisKrewnych(s, p.id, widac),
         }
         return k.glowna
             ? new Tag('span', { class: `dr-karta dr-${p.plec} dr-glowna`, style: styl, tabindex: '0', title: tytul, ...nawig }, tresc)
@@ -473,7 +484,7 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
         const karty = wszystkie.filter((k) => k.r === pierwszy + i)
         return new Tag('ul', { class: 'dr-grupa', 'aria-label': nazwyPokolen(pierwszy + i) }, karty.map((k) => new Tag('li', {}, [kartaT(k)])))
     })
-    const wys = n * WIERSZ
+    const wys = n * WIERSZ + podpisy
     // łatka po PK (odbiór 18.11): kolumna nazw pokoleń ma stałą szerokość na ekranie (nie rośnie z przybliżeniem –
     // --dr-lewa dzielone przez --dr-skala w CSS); gdy zajęłaby za dużo okna, zwija się do skrótu (↑2, •, ↓1) – DrzewaLinie.
     // data-szer / data-wys: rozmiar treści w jednostkach planszy (dopasowanie „całe drzewo w oknie”).
@@ -481,7 +492,7 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
         ...Array.from({ length: n }, (_, i) => {
             const g = rM - (pierwszy + i)
             const pelna = nazwyPokolen(pierwszy + i)
-            return new Tag('div', { class: `dr-wiersz${i === n - 1 ? ' dr-ostatni' : ''}`, style: `top:${i * WIERSZ}px`, 'aria-hidden': 'true' }, [
+            return new Tag('div', { class: `dr-wiersz${i === n - 1 ? ' dr-ostatni' : ''}`, style: i ? `top:${i * WIERSZ + podpisy}px` : `top:0;height:${WIERSZ + podpisy}px`, 'aria-hidden': 'true' }, [
                 new Tag('span', { class: 'dr-pokol', title: pelna }, [new Tag('span', { class: 'dr-pokol-pelna' }, [pelna]), new Tag('span', { class: 'dr-pokol-skrot' }, [g > 0 ? `↑${g}` : g < 0 ? `↓${-g}` : '•'])]),
             ])
         }),
@@ -490,8 +501,8 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
             ...pokolenia,
             ...plakietki,
             ...(podzial !== null ? [
-                new Tag('span', { class: 'dr-strona dr-strona-l', style: `left:${ox(podzial)}px;top:${oy(pierwszy * WIERSZ)}px` }, [`rodzina ojca${ojciec ? ` · ${s.drzewo.osoby.get(ojciec)?.nazwisko ?? ''}` : ''}`]),
-                new Tag('span', { class: 'dr-strona dr-strona-p', style: `left:${ox(podzial)}px;top:${oy(pierwszy * WIERSZ)}px` }, [`rodzina matki${matka ? ` · ${s.drzewo.osoby.get(matka)?.nazwisko ?? ''}` : ''}`]),
+                new Tag('span', { class: 'dr-strona dr-strona-l', style: `left:${ox(podzial)}px;top:0` }, [`rodzina ojca${ojciec ? ` · ${s.drzewo.osoby.get(ojciec)?.nazwisko ?? ''}` : ''}`]),
+                new Tag('span', { class: 'dr-strona dr-strona-p', style: `left:${ox(podzial)}px;top:0` }, [`rodzina matki${matka ? ` · ${s.drzewo.osoby.get(matka)?.nazwisko ?? ''}` : ''}`]),
             ] : []),
             ...laczniki.map((l) => new Tag('span', { class: 'dr-slub', style: `left:${ox(l.m)}px;top:${oy(l.y)}px`, 'aria-hidden': 'true', ...(l.rok ? { title: `ślub ${l.rok}` } : {}) }, ['⚭'])),
         ]),
@@ -507,12 +518,17 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
         const l = lataZycia(p)
         return new Tag('span', {}, [`${rola}: `, new Tag('a', { href: `/osoby/${p.id}`, class: `dr-t-${p.plec}` }, [nazwaOsoby(p)]), l ? ` (${l})` : ''])
     }
+    // na końcu gałęzi listy: ile pokoleń jest jeszcze dalej (telefon – lista zamiast drzewa)
+    const jeszcze = (x: string, g: number, k: 'wstecz' | 'naprzod'): T[] => {
+        const ile = g <= 0 && widac(x) ? pokolen(x, k) : 0
+        return ile ? [new Tag('span', { class: 'dr-t-dalej' }, [` ${k === 'wstecz' ? '↑' : '↓'} jeszcze ${odmiana(ile, POKOLENIA)}`])] : []
+    }
     const listaPrzod = (x: string, g: number): T | null => {
         const f = rodzice(x)
         if (g <= 0 || !f || (!f.maz && !f.zona)) return null
         const el = (p: string | undefined, rola: string) => {
             const dalej = p && widac(p) ? listaPrzod(p, g - 1) : null
-            return new Tag('li', {}, [pozycja(p, rola), ...(dalej ? [dalej] : [])])
+            return new Tag('li', {}, [pozycja(p, rola), ...(jest(p) ? jeszcze(p, g - 1, 'wstecz') : []), ...(dalej ? [dalej] : [])])
         }
         return new Tag('ul', {}, [el(f.maz, 'ojciec'), el(f.zona, 'matka')])
     }
@@ -524,7 +540,7 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
             if (op.zakres !== 'linia' && sp) el.push(new Tag('li', {}, [pozycja(sp, s.drzewo.osoby.get(sp)?.plec === 'K' ? 'żona' : s.drzewo.osoby.get(sp)?.plec === 'M' ? 'mąż' : 'małżonek')]))
             for (const c of f.dzieci) {
                 const dalej = widac(c) ? listaPot(c, g - 1) : null
-                el.push(new Tag('li', {}, [pozycja(c, s.drzewo.osoby.get(c)?.plec === 'K' ? 'córka' : s.drzewo.osoby.get(c)?.plec === 'M' ? 'syn' : 'dziecko'), ...(dalej ? [dalej] : [])]))
+                el.push(new Tag('li', {}, [pozycja(c, s.drzewo.osoby.get(c)?.plec === 'K' ? 'córka' : s.drzewo.osoby.get(c)?.plec === 'M' ? 'syn' : 'dziecko'), ...(jest(c) ? jeszcze(c, g - 1, 'naprzod') : []), ...(dalej ? [dalej] : [])]))
             }
         }
         return el.length ? new Tag('ul', {}, el) : null
