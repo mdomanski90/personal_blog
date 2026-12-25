@@ -103,6 +103,7 @@ export default function Osoby() {
             </header>
             {msg && <p className="pn-kom" role="status">{msg}</p>}
 
+            <div className="pn-stosy">
             {dane && dane.osoby.length > 0 && (
                 <section className="pn-karta" aria-label="lista osób">
                     <div className="pn-rzad">
@@ -155,6 +156,7 @@ export default function Osoby() {
                 </section>
             )}
 
+            <div className="pn-stos">
             <form onSubmit={dodaj} className="pn-karta" id="nowa-osoba" aria-labelledby="nowa-osoba-t">
                 <h2 id="nowa-osoba-t">nowa osoba</h2>
                 <div className="pn-rzad">
@@ -236,6 +238,8 @@ export default function Osoby() {
                     <span className="pn-maly">samą rodzinę jednej osoby pobierzesz z jej karty</span>
                 </span>
             </section>
+            </div>
+            </div>
         </>
     )
 }

@@ -20,6 +20,9 @@ type Pulpit = {
 type PozPracy = { href: string; nazwa: string; czas?: string; miejsce?: string; strona?: string; zmiany?: string[]; grob?: string; rodzaj?: string; szkic?: boolean; liczba?: number | null }
 type Praca = { ostatnie: PozPracy[]; przypiete: PozPracy[]; widoki: PozPracy[] }
 
+/** Ile pozycji „ostatnio edytowane” widać od razu – dłuższa lista spychała resztę pulpitu (zgłoszenie 25.12). */
+const OSTATNIE_NA_POCZATEK = 6
+
 /** Nazwa bez rodzaju z przodu („miejsce „Testowo”” → „Testowo”) – rodzaj stoi w linii opisu, jak na planszy. */
 const bezRodzaju = (n: string) => n.replace(/^[^„]*„(.*)”$/, '$1')
 
@@ -27,6 +30,7 @@ const bezRodzaju = (n: string) => n.replace(/^[^„]*„(.*)”$/, '$1')
 function WrocDoPracy({ praca, odswiez }: { praca: Praca; odswiez: () => void }) {
     const [blad, ustawBlad] = React.useState('')
     const [zarzadzaj, ustawZarzadzaj] = React.useState(false)
+    const [cale, ustawCale] = React.useState(false)
     const zmien = async (akcja: 'dodaj' | 'usun', lista: 'przypiete' | 'widoki', x: PozPracy) => {
         const b = await wyslijJson('/api/keystatic/panel/praca', 'POST', { akcja, lista, href: x.href, nazwa: x.nazwa })
         ustawBlad(b ?? '')
@@ -34,13 +38,10 @@ function WrocDoPracy({ praca, odswiez }: { praca: Praca; odswiez: () => void }) 
     }
     const przypiete = [...praca.przypiete.map((x) => ({ ...x, lista: 'przypiete' as const })), ...praca.widoki.map((x) => ({ ...x, lista: 'widoki' as const }))]
     return (
-        <section aria-labelledby="praca" className="pn-kol pn-kol-12">
-            <h2 id="praca" className="pn-etyk">wróć do pracy</h2>
-            {blad && <p className="pn-kom pn-bez-marginesu" role="alert">{blad}</p>}
-            <div className="pn-praca">
-                <section className="pn-karta" aria-labelledby="praca-ostatnie">
-                    <div className="pn-naglowek"><h3 id="praca-ostatnie" className="pn-tytul-karty">ostatnio edytowane przez Ciebie</h3><span className="pn-maly">wszystkie urządzenia</span></div>
-                    {praca.ostatnie.length ? <div className="pn-wiersze">{praca.ostatnie.map((x) => (
+        <>
+                <section className="pn-karta pn-praca" aria-labelledby="praca-ostatnie">
+                    <div className="pn-naglowek"><h2 id="praca-ostatnie" className="pn-tytul-karty">wróć do pracy</h2><span className="pn-maly">ostatnio edytowane przez Ciebie, wszystkie urządzenia</span></div>
+                    {praca.ostatnie.length ? <div className="pn-wiersze">{(cale ? praca.ostatnie : praca.ostatnie.slice(0, OSTATNIE_NA_POCZATEK)).map((x) => (
                         <div key={x.href} className="pn-wiersz pn-praca-wiersz">
                             <span className="pn-kol pn-rosnie pn-bez-luki">
                                 <span><a href={x.href}><b>{bezRodzaju(x.nazwa)}</b></a>{(() => {
@@ -55,9 +56,11 @@ function WrocDoPracy({ praca, odswiez }: { praca: Praca; odswiez: () => void }) 
                             </span>
                         </div>
                     ))}</div> : <p className="pn-szary pn-bez-marginesu">Tu pojawi się to, nad czym ostatnio pracujesz – wpisy, plany z zaznaczonym grobem, osoby.</p>}
+                    {praca.ostatnie.length > OSTATNIE_NA_POCZATEK && <button type="button" className="pn-btn pn-btn-maly pn-samo" aria-expanded={cale} onClick={() => ustawCale((x) => !x)}>{cale ? 'pokaż mniej' : `pokaż wszystkie (${praca.ostatnie.length})`}</button>}
+                    {blad && <p className="pn-kom pn-bez-marginesu" role="alert">{blad}</p>}
                 </section>
-                <section className="pn-karta" aria-labelledby="praca-przypiete">
-                    <div className="pn-naglowek"><h3 id="praca-przypiete" className="pn-tytul-karty">przypięte</h3>
+                <section className="pn-karta pn-praca" aria-labelledby="praca-przypiete">
+                    <div className="pn-naglowek"><h2 id="praca-przypiete" className="pn-tytul-karty">przypięte</h2>
                         {przypiete.length > 0 && <button type="button" className="pn-link-btn pn-maly" aria-pressed={zarzadzaj} onClick={() => ustawZarzadzaj((z) => !z)}>{zarzadzaj ? 'gotowe' : 'zarządzaj'}</button>}</div>
                     {przypiete.length ? <div className="pn-wiersze">{przypiete.map((x) => (
                         <div key={`${x.lista}-${x.href}`} className="pn-wiersz pn-wiersz-op">
@@ -68,8 +71,7 @@ function WrocDoPracy({ praca, odswiez }: { praca: Praca; odswiez: () => void }) 
                         </div>
                     ))}</div> : <p className="pn-maly pn-bez-marginesu">Przypnij wpis, osobę albo plan przyciskiem „przypnij” w pasku; na liście panelu ustaw filtry i „zapisz widok”.</p>}
                 </section>
-            </div>
-        </section>
+        </>
     )
 }
 
@@ -108,12 +110,12 @@ export default function Pulpit() {
                         </div>
                     </section>
 
+                    <div className="pn-kolumny">
                     <WrocDoPracy praca={d.praca} odswiez={odswiez} />
 
-
-                    <section aria-labelledby="czeka" className="pn-kol pn-kol-12">
-                        <h2 id="czeka" className="pn-etyk">czeka na Ciebie</h2>
-                        <div className="pn-kafle">
+                    <section aria-labelledby="czeka" className="pn-karta">
+                        <h2 id="czeka" className="pn-tytul-karty">czeka na Ciebie</h2>
+                        <div className="pn-kafle pn-kafle-wkarcie">
                             <a href="/keystatic/panel/zgloszenia" className="pn-kafel">
                                 <span className="pn-liczba">{d.zgloszenia.czeka}</span>
                                 <span>zgłoszenia czytelników</span>
@@ -141,8 +143,6 @@ export default function Pulpit() {
                         </div>
                     </section>
 
-                    <div className="pn-stosy pn-stosy-rowne">
-                        <div className="pn-stos">
                         <section className="pn-karta" aria-labelledby="plany">
                             <div className="pn-naglowek"><h2 id="plany" className="pn-tytul-karty">plany</h2><a href="/keystatic/plany" className="pn-maly-link">wszystkie →</a></div>
                             {d.plany.length === 0 && <p className="pn-szary pn-bez-marginesu">Nie ma jeszcze planów.</p>}
@@ -188,7 +188,6 @@ export default function Pulpit() {
                                 </>
                             )}
                         </section>
-                        </div>
 
                         <section className="pn-karta" aria-labelledby="zmiany">
                             <h2 id="zmiany" className="pn-tytul-karty">ostatnie zmiany</h2>
@@ -198,15 +197,15 @@ export default function Pulpit() {
                             </ul>
                             <span className="pn-maly">wg czasu zapisu plików w content/</span>
                         </section>
-                    </div>
 
-                    <section aria-labelledby="uwagi" className="pn-kol">
-                        <h2 id="uwagi" className="pn-etyk">uwagi techniczne</h2>
+                    <section aria-labelledby="uwagi" className="pn-karta">
+                        <h2 id="uwagi" className="pn-tytul-karty">uwagi techniczne</h2>
                         <div className="pn-rzad">
                             {d.uwagi.map((u, i) => <a key={i} href={u.href} className={u.ostrz ? 'pn-ostrz' : 'pn-info'}>{u.tekst}</a>)}
                             <a href="/keystatic/panel/system" className="pn-info">wersja kodu: {d.serwer.commit ?? '—'}{d.serwer.zbudowano ? ` · zbudowano ${kiedy(d.serwer.zbudowano)}` : ''}</a>
                         </div>
                     </section>
+                    </div>
                 </>
             )}
         </>

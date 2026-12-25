@@ -85,6 +85,7 @@ export default function Plany() {
                 ))}
             </nav>
             {msg && <p className="pn-kom" role="status">{msg}</p>}
+            <div className="pn-stosy">
             <section className="pn-karta" aria-label="lista planów">
                 {dane && widoczne.length === 0 && <p className="pn-szary pn-bez-marginesu">{rodzaj ? `Nie ma jeszcze planów tego rodzaju (${RODZAJE_PLANU[rodzaj]}).` : 'Nie ma jeszcze planów.'}</p>}
                 {widoczne.length > 0 && (
@@ -102,6 +103,7 @@ export default function Plany() {
                     </div>
                 )}
             </section>
+            <div className="pn-stos">
             <form onSubmit={nowy} className="pn-karta" id="nowy-plan" aria-labelledby="nowy-plan-t">
                 <h2 id="nowy-plan-t">nowy plan</h2>
                 <div className="pn-rzad">
@@ -118,6 +120,8 @@ export default function Plany() {
                     <label className="pn-rzad"><input type="checkbox" checked={nadpisz} onChange={(e) => ustawNadpisz(e.target.checked)} /> zastąp istniejący plan o tym samym adresie</label>
                 </div>
             </section>
+            </div>
+            </div>
             <p className="pn-bez-marginesu">
                 <a href="/keystatic/panel/zgloszenia">zgłoszenia czytelników{czekaZg ? ` – czeka ${czekaZg}` : ''} →</a>
             </p>

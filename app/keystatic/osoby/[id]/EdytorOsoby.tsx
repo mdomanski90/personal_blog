@@ -277,6 +277,8 @@ export default function EdytorOsoby({ id }: { id: string }) {
             )}
 
             {/* PPL-11 (19.11): zdjęcie przy imieniu (miniatura po lewej), krótkie etykiety z objaśnieniem pod polem – pola w jednej linii */}
+            <div className="pn-stosy pn-stosy-szeroko">
+            <div className="pn-stos">
             <section className="pn-karta" aria-labelledby="dane-t">
                 <h2 id="dane-t">dane osoby</h2>
                 <div className="pn-osoba-dane">
@@ -323,6 +325,8 @@ export default function EdytorOsoby({ id }: { id: string }) {
                 </div>
             </section>
 
+            </div>
+            <div className="pn-stos">
             <section className="pn-karta" aria-labelledby="rodzice-t">
                 <h2 id="rodzice-t">rodzice</h2>
                 {dane.rodzice.length === 0 && <span className="pn-maly">nie wpisano</span>}
@@ -398,6 +402,9 @@ export default function EdytorOsoby({ id }: { id: string }) {
                     ))}
                 </section>
             ) : null}
+
+            </div>
+            </div>
 
             <section className="pn-naglowek pn-stopka-osoby">
                 <span className="pn-maly">identyfikator: {id}{o.gedcomId && ` · z Ancestry: ${o.gedcomId}`}{o.zmieniono && ` · zmieniono ${new Date(o.zmieniono).toLocaleString('pl-PL')}`}</span>
