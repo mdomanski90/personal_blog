@@ -56,7 +56,7 @@ function Prog() {
 type StanKopii = { znacznik: { komputer?: { czas: string; bajty: number }; serwer?: { czas: string; bajty: number; plik: string }; nocna?: { czas: string; bajty: number; plik: string }; katalog?: string }; pliki: { nazwa: string; bajty: number; czas: string }[] }
 
 /** Etap 0A: kopia zapasowa z panelu – pobranie na komputer (kopia poza serwerem) albo zapis w katalogu na serwerze. */
-function Kopie({ kopia, wczytano }: { kopia: string | null; wczytano: boolean }) {
+function Kopie({ kopia: kopiaSystemu, wczytano }: { kopia: string | null; wczytano: boolean }) {
     const { dane: k, odswiez } = useDane<StanKopii>('/api/keystatic/panel/kopia?tryb=stan')
     const [katalog, ustawKatalog] = React.useState('')
     const [kom, ustawKom] = React.useState('')
@@ -76,6 +76,7 @@ function Kopie({ kopia, wczytano }: { kopia: string | null; wczytano: boolean })
         ustawPracuje(false); odswiez()
     }
     const z = k?.znacznik
+    const kopia = [kopiaSystemu, z?.komputer?.czas].filter((x): x is string => !!x).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) ?? null
     return (
         <section className="pn-karta" aria-labelledby="kopie" style={{ borderColor: wczytano && !kopia ? 'var(--ostrz-linia)' : undefined }}>
             <div className="pn-rzad" style={{ justifyContent: 'space-between' }}>
@@ -85,7 +86,7 @@ function Kopie({ kopia, wczytano }: { kopia: string | null; wczytano: boolean })
             <dl className="pn-dl">
                 <dt>co obejmuje</dt><dd>treści (content/), pliki archiwum (pliki-archiwum/), bazy (data/ – skopiowane spójnie) i opis kopii (kopia.json) – jeden plik .tar.gz</dd>
                 <dt>na komputer</dt><dd>{z?.komputer ? `ostatnio ${kiedy(z.komputer.czas)} · ${bajty(z.komputer.bajty)}` : 'jeszcze nie pobierano'}</dd>
-                <dt>kopia nocna</dt><dd>{z?.nocna ? `ostatnio ${kiedy(z.nocna.czas)} · ${bajty(z.nocna.bajty)} (zostaje 7 najnowszych; pobiera węzeł domowy)` : 'nie włączona – instrukcja: scripts/systemd/kopie-nocne.md'}</dd>
+                <dt>kopia nocna</dt><dd>{z?.nocna ? `ostatnio ${kiedy(z.nocna.czas)} · ${bajty(z.nocna.bajty)} (na tym serwerze, zostaje 7 najnowszych)` : 'nie włączona – instrukcja: scripts/systemd/kopie-nocne.md'}</dd>
                 <dt>na serwerze</dt><dd>{z?.serwer ? `ostatnio ${kiedy(z.serwer.czas)} · ${bajty(z.serwer.bajty)}` : 'jeszcze nie zapisywano'}{k && k.pliki.length > 0 ? ` · w katalogu: ${k.pliki.length} (zostaje 5 najnowszych)` : ''}</dd>
             </dl>
             <div className="pn-rzad">
@@ -110,7 +111,10 @@ function Kopie({ kopia, wczytano }: { kopia: string | null; wczytano: boolean })
     )
 }
 
+const KOSZ_NA_POCZATEK = 8
+
 export default function System() {
+    const [calyKosz, ustawCalyKosz] = React.useState(false)
     const { dane: d, blad, odswiez } = useDane<System>('/api/keystatic/panel?czesc=system')
     const [kom, ustawKom] = React.useState('')
     const kosz = async (akcja: 'przywroc' | 'usun', k: System['kosz'][number]) => {
@@ -129,59 +133,64 @@ export default function System() {
             {blad && <p className="pn-kom" style={{ margin: 0 }}>{blad}</p>}
             {kom && <p className="pn-info" style={{ margin: 0 }} role="status">{kom}</p>}
 
-            <Kopie kopia={s?.kopia ?? null} wczytano={Boolean(s)} />
+            {/* łatka 25.12: po lewej to, z czym się pracuje (kopie, kosz), po prawej stan i rzadsze czynności */}
+            <div className="pn-stosy">
+                <div className="pn-stos">
+                    <Kopie kopia={s?.kopia ?? null} wczytano={Boolean(s)} />
 
-            <div className="pn-siatka">
-                <section className="pn-karta" aria-labelledby="eksport">
-                    <h2 id="eksport">eksport</h2>
-                    <ul className="pn-lista">
-                        <li><span>drzewo GEDCOM 5.5.1 – bez żyjących<br /><span className="pn-maly">do Ancestry i innych programów</span></span><a className="pn-btn" href="/api/keystatic/osoby/eksport?zyjace=ukryte">pobierz</a></li>
-                        <li><span>drzewo GEDCOM – pełne<br /><span className="pn-maly">z osobami żyjącymi – tylko dla Ciebie</span></span><a className="pn-btn" href="/api/keystatic/osoby/eksport?zyjace=pelne">pobierz</a></li>
-                        {d?.plany.map((p) => <li key={p.slug}><span>plan „{p.tytul}”<br /><span className="pn-maly">.plan.json – do importu na liście planów</span></span><button type="button" className="pn-btn" onClick={() => pobierzPlan(p.slug)}>pobierz</button></li>)}
-                        {d && d.omeka.length > 0 && <li style={{ flexDirection: 'column', gap: 8 }}>
-                            <span>archiwum – CSV dla Omeka S<br /><span className="pn-maly">stan z ostatniego wdrożenia ({kiedy(d.omeka[0].czas)})</span></span>
-                            <span className="pn-rzad">{d.omeka.map((f) => <a key={f.nazwa} className="pn-btn" href={`/api/keystatic/panel?czesc=omeka&plik=${encodeURIComponent(f.nazwa)}`}>{f.nazwa} <span className="pn-szary">{bajty(f.bajty)}</span></a>)}</span>
-                        </li>}
-                    </ul>
-                </section>
+                    <section className="pn-karta" aria-labelledby="kosz">
+                        <h2 id="kosz">kosz{d && d.kosz.length > 0 && <span className="pn-szary"> · {d.kosz.length}</span>}</h2>
+                        <span className="pn-maly">Usunięte plany, osoby, wpisy z Keystatic i zgłoszenia leżą tu, dopóki ich nie przywrócisz albo nie usuniesz na stałe. Podkłady, zdjęcia i inne pliki – przez 30 dni.</span>
+                        {d && d.kosz.length === 0 && <span className="pn-szary">pusty</span>}
+                        <ul className="pn-lista pn-lista-kosz">
+                            {d?.kosz.slice(0, calyKosz ? undefined : KOSZ_NA_POCZATEK).map((k) => (
+                                <li key={`${k.rodzaj}/${k.plik}`}>
+                                    <span><span className="pn-tag">{RODZ[k.rodzaj]}</span> {k.nazwa} <span className="pn-szary">· {kiedy(k.czas)}</span></span>
+                                    {k.rodzaj !== 'import' && <span className="pn-rzad">
+                                        <button type="button" className="pn-btn pn-btn-maly" onClick={() => kosz('przywroc', k)}>przywróć</button>
+                                        <button type="button" className="pn-btn pn-btn-maly" onClick={() => kosz('usun', k)}>usuń</button>
+                                    </span>}
+                                </li>
+                            ))}
+                        </ul>
+                        {d && d.kosz.length > KOSZ_NA_POCZATEK && <button type="button" className="pn-btn pn-btn-maly pn-samo" aria-expanded={calyKosz} onClick={() => ustawCalyKosz((x) => !x)}>{calyKosz ? 'pokaż mniej' : `pokaż wszystkie (${d.kosz.length})`}</button>}
+                    </section>
+                </div>
+                <div className="pn-stos">
+                    <section className="pn-karta" aria-labelledby="serwer">
+                        <h2 id="serwer">serwer</h2>
+                        {s ? (
+                            <dl className="pn-dl">
+                                <dt>strona działa od</dt><dd>{czasDzialania(s.dziala)}</dd>
+                                <dt>wersja kodu</dt><dd>{s.commit ?? '—'}{s.zbudowano ? ` · zbudowano ${new Date(s.zbudowano).toLocaleString('pl-PL')}` : ''}</dd>
+                                <dt>dysk</dt><dd>{s.dysk ? `wolne ${bajty(s.dysk.wolne)} z ${bajty(s.dysk.calosc)} (${Math.round((s.dysk.wolne / s.dysk.calosc) * 100)}%)` : '—'}</dd>
+                                <dt>pamięć</dt><dd>wolna {bajty(s.pamiec.wolna)} z {bajty(s.pamiec.calosc)}</dd>
+                                <dt>pliki archiwum</dt><dd>{bajty(s.archiwum.bajty)} · {s.archiwum.pliki}{s.archiwum.ucieto ? '+' : ''} plików</dd>
+                                <dt>system</dt><dd style={{ color: s.restart ? 'var(--ostrz)' : undefined }}>{s.restart ? 'czeka na restart (aktualizacje)' : 'bez oczekujących restartów'} · Node {s.node}</dd>
+                            </dl>
+                        ) : <span className="pn-szary">wczytuję…</span>}
+                        <span className="pn-maly">Tylko podgląd. Wdrożenia i restart robisz z terminala – panel nie ma uprawnień do serwera.</span>
+                    </section>
 
-                <section className="pn-karta" aria-labelledby="ustawienia">
-                    <h2 id="ustawienia">ustawienia strony</h2>
-                    <Prog />
-                    <div className="pn-rzad"><a className="pn-btn" href="/keystatic/plany/typy">katalog typów na planach →</a></div>
-                </section>
+                    <section className="pn-karta" aria-labelledby="ustawienia">
+                        <h2 id="ustawienia">ustawienia strony</h2>
+                        <Prog />
+                        <div className="pn-rzad"><a className="pn-btn" href="/keystatic/plany/typy">katalog typów na planach →</a></div>
+                    </section>
 
-                <section className="pn-karta" aria-labelledby="serwer">
-                    <h2 id="serwer">serwer</h2>
-                    {s ? (
-                        <dl className="pn-dl">
-                            <dt>strona działa od</dt><dd>{czasDzialania(s.dziala)}</dd>
-                            <dt>wersja kodu</dt><dd>{s.commit ?? '—'}{s.zbudowano ? ` · zbudowano ${new Date(s.zbudowano).toLocaleString('pl-PL')}` : ''}</dd>
-                            <dt>dysk</dt><dd>{s.dysk ? `wolne ${bajty(s.dysk.wolne)} z ${bajty(s.dysk.calosc)} (${Math.round((s.dysk.wolne / s.dysk.calosc) * 100)}%)` : '—'}</dd>
-                            <dt>pamięć</dt><dd>wolna {bajty(s.pamiec.wolna)} z {bajty(s.pamiec.calosc)}</dd>
-                            <dt>pliki archiwum</dt><dd>{bajty(s.archiwum.bajty)} · {s.archiwum.pliki}{s.archiwum.ucieto ? '+' : ''} plików</dd>
-                            <dt>system</dt><dd style={{ color: s.restart ? 'var(--ostrz)' : undefined }}>{s.restart ? 'czeka na restart (aktualizacje)' : 'bez oczekujących restartów'} · Node {s.node}</dd>
-                        </dl>
-                    ) : <span className="pn-szary">wczytuję…</span>}
-                    <span className="pn-maly">Tylko podgląd. Wdrożenia i restart robisz z terminala – panel nie ma uprawnień do serwera.</span>
-                </section>
-
-                <section className="pn-karta" aria-labelledby="kosz">
-                    <h2 id="kosz">kosz</h2>
-                    <span className="pn-maly">Usunięte plany, osoby, wpisy z Keystatic i zgłoszenia leżą tu, dopóki ich nie przywrócisz albo nie usuniesz na stałe. Podkłady, zdjęcia i inne pliki – przez 30 dni.</span>
-                    {d && d.kosz.length === 0 && <span className="pn-szary">pusty</span>}
-                    <ul className="pn-lista">
-                        {d?.kosz.slice(0, 50).map((k) => (
-                            <li key={`${k.rodzaj}/${k.plik}`} style={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                                <span><span className="pn-tag">{RODZ[k.rodzaj]}</span> {k.nazwa} <span className="pn-szary">· {kiedy(k.czas)}</span></span>
-                                {k.rodzaj !== 'import' && <span className="pn-rzad" style={{ gap: 6 }}>
-                                    <button type="button" className="pn-btn" onClick={() => kosz('przywroc', k)}>przywróć</button>
-                                    <button type="button" className="pn-btn" onClick={() => kosz('usun', k)}>usuń</button>
-                                </span>}
-                            </li>
-                        ))}
-                    </ul>
-                </section>
+                    <section className="pn-karta" aria-labelledby="eksport">
+                        <h2 id="eksport">eksport</h2>
+                        <ul className="pn-lista">
+                            <li><span>drzewo GEDCOM 5.5.1 – bez żyjących<br /><span className="pn-maly">do Ancestry i innych programów</span></span><a className="pn-btn" href="/api/keystatic/osoby/eksport?zyjace=ukryte">pobierz</a></li>
+                            <li><span>drzewo GEDCOM – pełne<br /><span className="pn-maly">z osobami żyjącymi – tylko dla Ciebie</span></span><a className="pn-btn" href="/api/keystatic/osoby/eksport?zyjace=pelne">pobierz</a></li>
+                            {d?.plany.map((p) => <li key={p.slug}><span>plan „{p.tytul}”<br /><span className="pn-maly">.plan.json – do importu na liście planów</span></span><button type="button" className="pn-btn" onClick={() => pobierzPlan(p.slug)}>pobierz</button></li>)}
+                            {d && d.omeka.length > 0 && <li style={{ flexDirection: 'column', gap: 8 }}>
+                                <span>archiwum – CSV dla Omeka S<br /><span className="pn-maly">stan z ostatniego wdrożenia ({kiedy(d.omeka[0].czas)})</span></span>
+                                <span className="pn-rzad">{d.omeka.map((f) => <a key={f.nazwa} className="pn-btn" href={`/api/keystatic/panel?czesc=omeka&plik=${encodeURIComponent(f.nazwa)}`}>{f.nazwa} <span className="pn-szary">{bajty(f.bajty)}</span></a>)}</span>
+                            </li>}
+                        </ul>
+                    </section>
+                </div>
             </div>
         </>
     )

@@ -141,7 +141,8 @@ export default function Pulpit() {
                         </div>
                     </section>
 
-                    <div className="pn-siatka">
+                    <div className="pn-stosy pn-stosy-rowne">
+                        <div className="pn-stos">
                         <section className="pn-karta" aria-labelledby="plany">
                             <div className="pn-naglowek"><h2 id="plany" className="pn-tytul-karty">plany</h2><a href="/keystatic/plany" className="pn-maly-link">wszystkie →</a></div>
                             {d.plany.length === 0 && <p className="pn-szary pn-bez-marginesu">Nie ma jeszcze planów.</p>}
@@ -187,6 +188,7 @@ export default function Pulpit() {
                                 </>
                             )}
                         </section>
+                        </div>
 
                         <section className="pn-karta" aria-labelledby="zmiany">
                             <h2 id="zmiany" className="pn-tytul-karty">ostatnie zmiany</h2>

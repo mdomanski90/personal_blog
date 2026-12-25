@@ -38,35 +38,37 @@ export default function Wyglad() {
             <div><h1>wygląd strony</h1><p className="pn-maly">kolor akcentu · nie zmieniamy pozostałej stylistyki</p></div>
             <a className="pn-btn" href="/" target="_blank" rel="noreferrer">zobacz stronę ↗</a>
         </header>
-        <section className="pn-karta" style={{ maxWidth: 720 }}>
-            <h2>kolor akcentu</h2>
-            <p className="pn-maly">Wybierz jeden z kolorów lub wpisz własny HEX. System dobierze jego jasną i ciemną odmianę zapewniającą kontrast tekstu co najmniej 4,5:1.</p>
-            <div className="pn-rzad">{PRESETY.map(([nazwa, wartosc]) => <button key={wartosc} type="button" className="pn-btn" aria-pressed={kolor.toLowerCase() === wartosc}
-                onClick={() => ustawKolor(wartosc)} style={{ borderColor: kolor.toLowerCase() === wartosc ? 'var(--tekst)' : undefined }}>
-                <span style={{ width: 18, height: 18, borderRadius: 4, background: wartosc, border: '1px solid #888' }} />{nazwa}</button>)}</div>
-            <label className="pn-rzad" style={{ gap: 12 }}>
-                <span>wybrany:</span>
-                <input type="color" aria-label="kolor akcentu" value={valid ? kolor : '#4c3cc4'} onChange={e => ustawKolor(e.target.value)} />
-                <input className="pn-in" aria-label="wartość HEX" value={kolor} onChange={e => ustawKolor(e.target.value)} maxLength={7} style={{ width: 120 }} />
-            </label>
-            {stan && <div className="pn-rzad" style={{ alignItems: 'stretch', gap: 12 }}>
-                {([['jasny', stan.jasny, '#fbfaf7', stan.kontrastJasny], ['ciemny', stan.ciemny, '#1a1917', stan.kontrastCiemny]] as const).map(([n, akcent, tlo, kr]) =>
-                    <div key={n} style={{ flex: '1 1 240px', padding: 16, background: tlo, color: n === 'jasny' ? '#1c1b18' : '#eee', border: '1px solid #888', borderRadius: 8 }}>
-                        <div style={{ fontSize: 12, marginBottom: 12 }}>{n} motyw · kontrast {kr.toFixed(2)}:1</div>
-                        <div style={{ color: akcent, fontWeight: 700, textDecoration: 'underline' }}>przykładowy link</div>
-                        <div style={{ marginTop: 10, border: `2px solid ${akcent}`, borderRadius: 6, padding: 8, color: akcent }}>aktywna zakładka</div>
-                    </div>)}</div>}
-            <span className="pn-maly">Podgląd powyżej pokazuje kolor ostatnio zapisany; nowy kolor zobaczysz po zapisaniu. Nie wpływa na kolory ostrzeżeń i typów obiektów.</span>
-            <div className="pn-rzad">
-                <button className="pn-btn pn-btn-gl" type="button" disabled={!valid || trwa} onClick={() => zapisz()}>zapisz kolor</button>
-                <button className="pn-btn" type="button" disabled={trwa} onClick={() => zapisz(true)}>przywróć domyślny</button>
-            </div>
-            {kom && <p className="pn-info" role="status">{kom}</p>}
-        </section>
-        <section className="pn-karta" style={{ maxWidth: 720 }}>
-            <h2>wstępy stron</h2>
-            <p>Wstępy, tytuły i linki redakcyjne działów można edytować w Keystatic. Dopóki pole pozostaje puste, zachowana jest dotychczasowa treść strony.</p>
-            <a href="/keystatic/singleton/wstepyDzialow" className="pn-btn">edytuj wstępy w Keystatic →</a>
-        </section>
+        <div className="pn-stosy">
+            <section className="pn-karta">
+                <h2>kolor akcentu</h2>
+                <p className="pn-maly">Wybierz jeden z kolorów lub wpisz własny HEX. System dobierze jego jasną i ciemną odmianę zapewniającą kontrast tekstu co najmniej 4,5:1.</p>
+                <div className="pn-rzad">{PRESETY.map(([nazwa, wartosc]) => <button key={wartosc} type="button" className="pn-btn" aria-pressed={kolor.toLowerCase() === wartosc}
+                    onClick={() => ustawKolor(wartosc)} style={{ borderColor: kolor.toLowerCase() === wartosc ? 'var(--tekst)' : undefined }}>
+                    <span style={{ width: 18, height: 18, borderRadius: 4, background: wartosc, border: '1px solid #888' }} />{nazwa}</button>)}</div>
+                <label className="pn-rzad" style={{ gap: 12 }}>
+                    <span>wybrany:</span>
+                    <input type="color" aria-label="kolor akcentu" value={valid ? kolor : '#4c3cc4'} onChange={e => ustawKolor(e.target.value)} />
+                    <input className="pn-in" aria-label="wartość HEX" value={kolor} onChange={e => ustawKolor(e.target.value)} maxLength={7} style={{ width: 120 }} />
+                </label>
+                {stan && <div className="pn-rzad" style={{ alignItems: 'stretch', gap: 12 }}>
+                    {([['jasny', stan.jasny, '#fbfaf7', stan.kontrastJasny], ['ciemny', stan.ciemny, '#1a1917', stan.kontrastCiemny]] as const).map(([n, akcent, tlo, kr]) =>
+                        <div key={n} style={{ flex: '1 1 240px', padding: 16, background: tlo, color: n === 'jasny' ? '#1c1b18' : '#eee', border: '1px solid #888', borderRadius: 8 }}>
+                            <div style={{ fontSize: 12, marginBottom: 12 }}>{n} motyw · kontrast {kr.toFixed(2)}:1</div>
+                            <div style={{ color: akcent, fontWeight: 700, textDecoration: 'underline' }}>przykładowy link</div>
+                            <div style={{ marginTop: 10, border: `2px solid ${akcent}`, borderRadius: 6, padding: 8, color: akcent }}>aktywna zakładka</div>
+                        </div>)}</div>}
+                <span className="pn-maly">Podgląd powyżej pokazuje kolor ostatnio zapisany; nowy kolor zobaczysz po zapisaniu. Nie wpływa na kolory ostrzeżeń i typów obiektów.</span>
+                <div className="pn-rzad">
+                    <button className="pn-btn pn-btn-gl" type="button" disabled={!valid || trwa} onClick={() => zapisz()}>zapisz kolor</button>
+                    <button className="pn-btn" type="button" disabled={trwa} onClick={() => zapisz(true)}>przywróć domyślny</button>
+                </div>
+                {kom && <p className="pn-info" role="status">{kom}</p>}
+            </section>
+            <section className="pn-karta">
+                <h2>wstępy stron</h2>
+                <p>Wstępy, tytuły i linki redakcyjne działów można edytować w Keystatic. Dopóki pole pozostaje puste, zachowana jest dotychczasowa treść strony.</p>
+                <a href="/keystatic/singleton/wstepyDzialow" className="pn-btn">edytuj wstępy w Keystatic →</a>
+            </section>
+        </div>
     </>
 }

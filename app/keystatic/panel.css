@@ -123,7 +123,9 @@ body:has(.pn) { margin: 0; background: var(--pn-tlo); }
 
 /* ---------- układ ---------- */
 .pn-uklad { position: relative; display: flex; align-items: stretch; min-height: calc(100dvh - 48px); }
-.pn-glowna { flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: 24px 28px 48px; display: flex; flex-direction: column; gap: 20px; max-width: 1240px; }
+.pn-glowna { flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: 24px 28px 48px; display: flex; flex-direction: column; gap: 20px; max-width: 1720px; }
+/* łatka 25.12 (uwaga właściciela): treść na całą szerokość ekranu do 1720 px, ale akapity i podpowiedzi czytelnej długości */
+.pn-glowna p, .pn-glowna span.pn-maly { max-width: 100ch; }
 .pn-ks { flex: 1 1 0; min-width: 0; height: calc(100dvh - 48px); overflow: hidden; }
 
 /* ---------- menu boczne ---------- */
@@ -161,6 +163,14 @@ body:has(.pn) { margin: 0; background: var(--pn-tlo); }
 .pn-karta { background: var(--pn-karta); border-radius: 10px; box-shadow: 0 0 0 1px var(--pn-obwodka); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .pn-karta > h2:first-child, .pn-karta .pn-tytul-karty { color: var(--pn-tekst); }
 .pn-siatka { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr)); gap: 14px; align-items: start; }
+/* łatka 25.12: dwa niezależne stosy kart – krótka karta nie zostawia pod sobą dziury do wysokości najdłuższej w rzędzie */
+.pn-stosy { display: grid; grid-template-columns: minmax(0, 5fr) minmax(320px, 3fr); gap: 14px; align-items: start; }
+.pn-stosy-rowne { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pn-stos { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+@media (max-width: 1100px) { .pn-stosy { grid-template-columns: minmax(0, 1fr); } }
+.pn-lista-kosz > li { align-items: center; }
+.pn-lista-kosz > li > :first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .pn-lista-kosz > li { flex-wrap: wrap; } .pn-lista-kosz > li > :first-child { flex-basis: 100%; } }
 .pn-kafle { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .pn-kafel { background: var(--pn-karta); border-radius: 10px; box-shadow: 0 0 0 1px var(--pn-obwodka); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; color: var(--pn-tekst) !important; }
 .pn-kafel:hover { background: var(--pn-hover); text-decoration: none !important; }
