@@ -6,7 +6,7 @@ import { zapiszOstatniePozycje } from '@/lib/panel/praca'
 import { widziTylkoJaZadanie } from '@/lib/konta/straz'
 import { planBezTylkoJa, planUkryty, scalZUkrytymi } from '@/lib/plany/tylko-ja'
 
-// Jeden plan: odczyt pełny (z polami roboczymi), zapis z kontrolą wersji (autozapis edytora), usunięcie do kosza.
+// Jeden plan: odczyt pełny (z polami roboczymi), zapis z kontrolą wersji (edytor: „zapisz”; szkic osobno w panel/szkic), usunięcie do kosza.
 // P7c (KON-08): konto bez roli administratora – plan „tylko ja” jak nieistniejący, elementy „tylko ja” wycięte z odczytu
 // i odtworzone z pliku przy zapisie (lib/plany/tylko-ja.ts).
 export const dynamic = 'force-dynamic'

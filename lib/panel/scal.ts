@@ -22,24 +22,25 @@ export function rowne(a: unknown, b: unknown): boolean {
 
 const bezBrakow = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
 
-function scal(baza: unknown, moje: unknown, ich: unknown, sciezka: Sciezka, roznice: Roznica[]): unknown {
+function scal(baza: unknown, moje: unknown, ich: unknown, sciezka: Sciezka, roznice: Roznica[], calosci: readonly string[]): unknown {
     if (rowne(moje, ich) || rowne(ich, baza)) return moje
     if (rowne(moje, baza)) return ich
-    if (obiekt(moje) && obiekt(ich)) {
+    const calosc = calosci.includes(sciezka.at(-1) ?? '')
+    if (!calosc && obiekt(moje) && obiekt(ich)) {
         const b = obiekt(baza) ? baza : {}
-        return bezBrakow(Object.fromEntries([...new Set([...Object.keys(moje), ...Object.keys(ich)])].map((k) => [k, scal(b[k], moje[k], ich[k], [...sciezka, k], roznice)])))
+        return bezBrakow(Object.fromEntries([...new Set([...Object.keys(moje), ...Object.keys(ich)])].map((k) => [k, scal(b[k], moje[k], ich[k], [...sciezka, k], roznice, calosci)])))
     }
     // pusta lista pasuje do obu rodzajów list – rozstrzyga ta, która ma pozycje
-    if (Array.isArray(moje) && Array.isArray(ich)) {
+    if (!calosc && Array.isArray(moje) && Array.isArray(ich)) {
         const b = Array.isArray(baza) ? baza : []
-        if (zId(moje) && zId(ich) && zId(b)) return scalPozycje(b, moje, ich, sciezka, roznice)
+        if (zId(moje) && zId(ich) && zId(b)) return scalPozycje(b, moje, ich, sciezka, roznice, calosci)
         if (teksty(moje) && teksty(ich) && teksty(b)) return [...moje.filter((x) => ich.includes(x) || !b.includes(x)), ...ich.filter((x) => !b.includes(x) && !moje.includes(x))]
     }
     roznice.push({ sciezka, moje, ich })
     return moje
 }
 
-function scalPozycje(baza: ZId[], moje: ZId[], ich: ZId[], sciezka: Sciezka, roznice: Roznica[]): ZId[] {
+function scalPozycje(baza: ZId[], moje: ZId[], ich: ZId[], sciezka: Sciezka, roznice: Roznica[], calosci: readonly string[]): ZId[] {
     const mapa = (l: ZId[]) => new Map(l.map((x) => [x.id, x]))
     const B = mapa(baza), M = mapa(moje), I = mapa(ich)
     const wspolna = (l: ZId[]) => l.map((x) => x.id).filter((id) => B.has(id) && M.has(id) && I.has(id)).join()
@@ -48,7 +49,7 @@ function scalPozycje(baza: ZId[], moje: ZId[], ich: ZId[], sciezka: Sciezka, roz
     const wynik: ZId[] = []
     for (const id of new Set(wzor.map((x) => x.id))) {
         const b = B.get(id), m = M.get(id), i = I.get(id), s = [...sciezka, `#${id}`]
-        if (m && i) wynik.push(scal(b, m, i, s, roznice) as ZId)
+        if (m && i) wynik.push(scal(b, m, i, s, roznice, calosci) as ZId)
         else if (!b) wynik.push((m ?? i)!) // dodane po jednej stronie
         else if (m && !rowne(m, b)) { roznice.push({ sciezka: s, moje: m, ich: undefined }); wynik.push(m) } // oni usunęli, ja zmieniłem
         else if (i && !rowne(i, b)) roznice.push({ sciezka: s, moje: undefined, ich: i }) // ja usunąłem, oni zmienili
@@ -56,9 +57,10 @@ function scalPozycje(baza: ZId[], moje: ZId[], ich: ZId[], sciezka: Sciezka, roz
     return wynik
 }
 
-export function scal3<T>(baza: T, moje: T, ich: T): { wynik: T; roznice: Roznica[] } {
+/** `calosci` – pola, których nie wolno składać z dwóch wersji (np. położenie grobu: x od jednej osoby, y od drugiej). */
+export function scal3<T>(baza: T, moje: T, ich: T, calosci: readonly string[] = []): { wynik: T; roznice: Roznica[] } {
     const roznice: Roznica[] = []
-    return { wynik: scal(baza, moje, ich, [], roznice) as T, roznice }
+    return { wynik: scal(baza, moje, ich, [], roznice, calosci) as T, roznice }
 }
 
 /** Dane z wartością wstawioną w miejscu `sciezka` (undefined – pole albo pozycja znika). */

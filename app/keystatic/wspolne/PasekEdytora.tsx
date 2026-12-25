@@ -76,7 +76,7 @@ export default function PasekEdytora({ e, tytul, podtytul, wstecz, zapiszTekst =
                 <button type="button" className="pn-btn pn-btn-gl" disabled={!czynny} title={konflikt ? undefined : 'zapisz (Ctrl+S)'} onClick={() => void e.zapisz()}>{konflikt ? 'porównaj' : e.stan === 'zapisane' && !pusty ? 'zapisane' : zapiszTekst}</button>
                 <Wiecej>{wiecej}{!konflikt && czynny && <button type="button" onClick={() => { if (confirm('Porzucić niezapisane zmiany i wrócić do tego, co widzi czytelnik? Możesz to jeszcze cofnąć strzałką „cofnij”.')) void e.porzuc() }}>porzuć niezapisane zmiany</button>}</Wiecej>
             </header>
-            {e.blad && e.stan !== 'blad' && <div className="pn-pasek-kom" role="alert">Nie zapisano: {e.blad} Zmiany zostają w szkicu.</div>}
+            {e.blad && e.stan !== 'blad' && <div className="pn-pasek-kom" role="alert">Nie zapisano: {e.blad.replace(/[^.!?]$/, '$&.')} Zmiany zostają w szkicu.</div>}
             {!e.blad && e.komunikat && <div className="pn-pasek-kom" role="status">{e.komunikat}</div>}
             {konflikt && <Porownanie otwarte={e.porownanie} roznice={e.roznice} etykieta={etykieta} wartosc={wartosc} onZamknij={() => e.ustawPorownanie(false)} wybierz={(w) => { e.rozstrzygnij(w); e.ustawPorownanie(false) }} />}
         </>

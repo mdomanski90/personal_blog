@@ -42,3 +42,11 @@ test('wstaw: pole, pozycja listy, usunięcie i przywrócenie pozycji', () => {
     assert.deepEqual(wstaw(d, ['p', 'a'], undefined).p, {})
     assert.deepEqual(d, { p: { a: 1 }, l: [{ id: 'x', t: 1 }] })
 })
+
+test('całości: położenie zmienione w dwóch miejscach to konflikt, a nie mieszanka x i y', () => {
+    const p = (x: number, y: number) => ({ elementy: [{ id: 'a', g: { k: 'r', x, y } }] })
+    assert.deepEqual(scal3(p(0, 0), p(0, 5), p(7, 0)).wynik, p(7, 5)) // bez wskazania – zwykłe pola
+    const w = scal3(p(0, 0), p(0, 5), p(7, 0), ['g'])
+    assert.deepEqual(w, { wynik: p(0, 5), roznice: [{ sciezka: ['elementy', '#a', 'g'], moje: p(0, 5).elementy[0].g, ich: p(7, 0).elementy[0].g }] })
+    assert.deepEqual(scal3(p(0, 0), p(0, 0), p(7, 0), ['g']).wynik, p(7, 0))
+})

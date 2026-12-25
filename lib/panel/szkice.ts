@@ -5,7 +5,7 @@ import path from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { ktoTeraz } from '../konta/straz'
 
-export const RODZAJE_SZKICOW = ['osoba', 'material', 'nowy-material'] as const
+export const RODZAJE_SZKICOW = ['osoba', 'material', 'nowy-material', 'plan'] as const
 export type RodzajSzkicu = (typeof RODZAJE_SZKICOW)[number]
 export interface SzkicPliku { czas: string; dane: unknown; baza: unknown; wersja: unknown }
 export const MAKS_SZKICU = 20_000_000

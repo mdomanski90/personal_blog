@@ -1,10 +1,11 @@
-import { brakDostepu } from '@/lib/plany/dane'
+import { brakDostepu, wczytajPlan } from '@/lib/plany/dane'
+import { planUkryty } from '@/lib/plany/tylko-ja'
 import { odmowaOsobyZyjacej } from '@/lib/konta/zyjacy'
-import { poziomPanelu } from '@/lib/konta/straz'
+import { poziomPanelu, widziTylkoJaZadanie } from '@/lib/konta/straz'
 import { material } from '@/lib/archiwum'
 import { dobrySzkic, MAKS_SZKICU, mojeSzkice, usunSzkicPozycji, wczytajSzkicPozycji, zapiszSzkicPozycji, type RodzajSzkicu } from '@/lib/panel/szkice'
 
-// Warsztat (25.12): szkic niezapisanych zmian osoby albo materiału – własny dla konta. Dostęp jak do samej pozycji.
+// Warsztat (25.12): szkic niezapisanych zmian osoby, materiału albo planu – własny dla konta. Dostęp jak do samej pozycji.
 export const dynamic = 'force-dynamic'
 const BEZ_PAMIECI = { headers: { 'Cache-Control': 'no-store' } }
 
@@ -13,6 +14,7 @@ async function sprawdz(req: Request): Promise<{ b: Response } | { b?: undefined;
     const q = new URL(req.url).searchParams, rodzaj = q.get('rodzaj'), id = q.get('id') ?? ''
     if (!dobrySzkic(rodzaj, id)) return { b: Response.json({ blad: 'zły identyfikator' }, { status: 400 }) }
     if (rodzaj === 'osoba') { const z = await odmowaOsobyZyjacej(req, id); if (z) return { b: z } }
+    if (rodzaj === 'plan') { const p = await wczytajPlan(id); if (!p || (planUkryty(p) && !widziTylkoJaZadanie(req))) return { b: Response.json({ blad: 'nie ma takiego planu' }, { status: 404 }) } }
     if (rodzaj === 'material' && !(await material(id, poziomPanelu(req)))) return { b: Response.json({ blad: 'Nie ma takiego materiału.' }, { status: 404 }) }
     return { rodzaj, id }
 }

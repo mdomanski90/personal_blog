@@ -16,7 +16,8 @@ export function szkicNaSerwerze<T, W>(rodzaj: RodzajSzkicu, id: string): Zrodla<
 /** Pole, które samo obsługuje cofanie (edytor tekstu ProseMirror w opisie). */
 const wlasneCofanie = (t: EventTarget | null) => t instanceof HTMLElement && t.isContentEditable
 
-export function useEdycja<T extends object, W>(utworz: () => Zrodla<T, W>) {
+/** `skroty` false – edytor ma własną obsługę klawiatury (plan: Ctrl+Z tylko poza polami tekstowymi). */
+export function useEdycja<T extends object, W>(utworz: () => Zrodla<T, W>, skroty = true) {
     const [e] = React.useState(() => new Edycja<T, W>(utworz()))
     const widok = React.useSyncExternalStore(e.subskrybuj, e.podglad, e.podglad)
     const [porownanie, ustawPorownanie] = React.useState(false)
@@ -29,7 +30,7 @@ export function useEdycja<T extends object, W>(utworz: () => Zrodla<T, W>) {
     }, [e])
     React.useEffect(() => {
         const k = (ev: KeyboardEvent) => {
-            if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return
+            if (!skroty || !(ev.ctrlKey || ev.metaKey) || ev.altKey) return
             const z = ev.key.toLowerCase()
             if (z === 's') { ev.preventDefault(); void zapisz(); return }
             if (wlasneCofanie(ev.target) || (ev.target instanceof HTMLElement && ev.target.closest('dialog'))) return
@@ -40,7 +41,7 @@ export function useEdycja<T extends object, W>(utworz: () => Zrodla<T, W>) {
         const ukryta = () => { if (document.visibilityState === 'hidden' && e.grozaStrata()) void e.wyslijSzkic() }
         window.addEventListener('keydown', k); window.addEventListener('beforeunload', przed); document.addEventListener('visibilitychange', ukryta)
         return () => { window.removeEventListener('keydown', k); window.removeEventListener('beforeunload', przed); document.removeEventListener('visibilitychange', ukryta) }
-    }, [e, zapisz])
-    return { ...widok, zmien: e.zmien, cofnijZmiane: e.cofnij, ponowZmiane: e.ponow, zapisz, porzuc: e.porzuc, odswiez: e.odswiez, rozstrzygnij: e.rozstrzygnij, porownanie, ustawPorownanie }
+    }, [e, zapisz, skroty])
+    return { ...widok, zmien: e.zmien, zapamietaj: e.zapamietaj, cofnijZmiane: e.cofnij, ponowZmiane: e.ponow, zapisz, porzuc: e.porzuc, odswiez: e.odswiez, rozstrzygnij: e.rozstrzygnij, porownanie, ustawPorownanie }
 }
 export type EdycjaPanelu<T extends object> = ReturnType<typeof useEdycja<T, unknown>>

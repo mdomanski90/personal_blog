@@ -12,6 +12,8 @@ export interface Zrodla<T, W> {
     wczytaj: () => Promise<Wczytane<T, W>>
     /** zapis całości z wersją z wczytania; konflikt – nic nie zapisano */
     zapisz: (dane: T, baza: T, wersja: W) => Promise<Zapisane<T, W>>
+    /** pola niepodzielne przy łączeniu wersji (lib/panel/scal.ts) */
+    calosci?: readonly string[]
     szkic: { wczytaj: () => Promise<Szkic<T, W> | null>; zapisz: (s: Omit<Szkic<T, W>, 'czas'>) => Promise<string | null>; usun: () => Promise<void> }
 }
 
@@ -68,19 +70,21 @@ export class Edycja<T extends object, W> {
         this.wstecz = []; this.naprzod = []
         const wspolne = { baza: w.dane, zapisano: w.zapisano ?? null, blad: '', komunikat: '' }
         if (!s || rowne(s.dane, s.baza)) { this.szkicWyslany = null; this.ustaw({ ...wspolne, stan: 'zapisane', dane: w.dane, szkic: null, roznice: [] }); return }
-        const { wynik, roznice } = rowne(s.wersja, w.wersja) ? { wynik: s.dane, roznice: [] } : scal3(s.baza, s.dane, w.dane)
+        const { wynik, roznice } = rowne(s.wersja, w.wersja) ? { wynik: s.dane, roznice: [] } : scal3(s.baza, s.dane, w.dane, this.zrodla.calosci)
         this.szkicWyslany = rowne(s.wersja, w.wersja) ? s.dane : null
         this.ustaw({ ...wspolne, dane: wynik, szkic: s.czas, roznice, stan: roznice.length ? 'konflikt' : rowne(wynik, w.dane) ? 'zapisane' : 'zmiany', komunikat: 'Wczytano Twój niezapisany szkic.' })
         if (this.widok.stan === 'zapisane') void this.sprzatnijSzkic()
         else if (!this.szkicWyslany) this.zaplanuj()
     }
 
-    /** Zmiana danych. `pole` – kolejne zmiany tego samego pola łączą się w jeden krok „cofnij”. */
-    zmien = (f: (d: T) => T, pole = '') => {
+    /** Zmiana danych. `pole` – kolejne zmiany tego samego pola łączą się w jeden krok „cofnij”. `krok` false – bez kroku (ruch myszą
+     *  w trakcie przeciągania; po puszczeniu edytor woła `zapamietaj` ze stanem sprzed ruchu). */
+    zmien = (f: (d: T) => T, pole = '', krok = true) => {
         const d = this.widok.dane
         if (!d) return
         const n = f(d)
         if (n === d || rowne(n, d)) return
+        if (!krok) { this.poZmianie(n); return }
         const teraz = Date.now()
         const ciag = !!pole && this.ostatnia?.pole === pole && teraz - this.ostatnia.czas < PRZERWA && this.wstecz.length > 0
         if (!ciag) { this.wstecz.push(d); if (this.wstecz.length > MAKS_HISTORII) this.wstecz.shift() }
@@ -88,6 +92,7 @@ export class Edycja<T extends object, W> {
         this.ostatnia = { pole, czas: teraz }
         this.poZmianie(n)
     }
+    zapamietaj = (przed: T) => { if (!this.widok.dane || rowne(przed, this.widok.dane)) return; this.wstecz.push(przed); if (this.wstecz.length > MAKS_HISTORII) this.wstecz.shift(); this.naprzod = []; this.ostatnia = null; this.poZmianie(this.widok.dane) }
     cofnij = () => { const p = this.wstecz.pop(); if (!p || !this.widok.dane) return; this.naprzod.push(this.widok.dane); this.ostatnia = null; this.poZmianie(p) }
     ponow = () => { const p = this.naprzod.pop(); if (!p || !this.widok.dane) return; this.wstecz.push(this.widok.dane); this.ostatnia = null; this.poZmianie(p) }
 
@@ -159,13 +164,13 @@ export class Edycja<T extends object, W> {
             // wpisane w trakcie zapisu zostaje; reszta – dokładnie to, co zapisał serwer
             const teraz = this.widok.dane!
             this.wersja = w.wersja
-            this.ustaw({ baza: w.dane, dane: teraz === dane ? w.dane : scal3(dane, teraz, w.dane).wynik, zapisano: new Date().toISOString(), blad: '', komunikat: w.komunikat ?? this.widok.komunikat })
+            this.ustaw({ baza: w.dane, dane: teraz === dane ? w.dane : scal3(dane, teraz, w.dane, this.zrodla.calosci).wynik, zapisano: new Date().toISOString(), blad: '', komunikat: w.komunikat ?? this.widok.komunikat })
             return true
         }
         if (!w.konflikt) { this.ustaw({ blad: w.blad }); return false }
         const s = await this.zrodla.wczytaj()
         if (!s.ok) { this.ustaw({ blad: s.blad }); return false }
-        const { wynik, roznice } = scal3(baza, this.widok.dane!, s.dane)
+        const { wynik, roznice } = scal3(baza, this.widok.dane!, s.dane, this.zrodla.calosci)
         this.wersja = s.wersja
         // „cofnij” sprzed połączenia zdjęłoby także cudze zmiany – historia zaczyna się od nowa
         this.wstecz = []; this.naprzod = []; this.szkicWyslany = null
@@ -192,7 +197,7 @@ export class Edycja<T extends object, W> {
         const s = await this.zrodla.wczytaj()
         const { dane, baza } = this.widok
         if (!s.ok || !dane || !baza) { if (!s.ok) this.ustaw({ blad: s.blad }); return }
-        const { wynik, roznice } = scal3(baza, dane, s.dane)
+        const { wynik, roznice } = scal3(baza, dane, s.dane, this.zrodla.calosci)
         this.wersja = s.wersja
         if (!rowne(baza, s.dane)) { this.wstecz = []; this.naprzod = []; this.szkicWyslany = null }
         const r = [...this.widok.roznice, ...roznice]

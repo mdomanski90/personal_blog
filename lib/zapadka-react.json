@@ -95,9 +95,8 @@
    "react-hooks/set-state-in-effect": 1
   },
   "app/keystatic/plany/[slug]/Edytor.tsx": {
-   "react-hooks/immutability": 1,
    "react-hooks/preserve-manual-memoization": 1,
-   "react-hooks/refs": 10,
+   "react-hooks/refs": 4,
    "react-hooks/set-state-in-effect": 4
   },
   "app/keystatic/plany/[slug]/Numeracja.tsx": {

@@ -356,7 +356,7 @@ async function pracaZOpisem(u?: UkrytePozycje) {
 /** Warsztat (25.12): szkice tego konta, które czekają na „zapisz” – przypomnienie na pulpicie, bo czytelnik ich nie widzi. */
 async function niezapisaneSzkice(u?: UkrytePozycje): Promise<{ href: string; nazwa: string; czas: string }[]> {
     const { mojeSzkice } = await import('./szkice'), { nazwaDlaAdresu } = await import('./praca-nazwy')
-    const L = (await mojeSzkice()).map((s) => ({ href: s.rodzaj === 'osoba' ? KS.osoba(s.id) : `/keystatic/panel/materialy/${s.id}`, czas: s.czas, nowy: s.rodzaj === 'nowy-material' }))
+    const L = (await mojeSzkice()).map((s) => ({ href: s.rodzaj === 'osoba' ? KS.osoba(s.id) : s.rodzaj === 'plan' ? KS.plan(s.id) : `/keystatic/panel/materialy/${s.id}`, czas: s.czas, nowy: s.rodzaj === 'nowy-material' }))
         .filter((x) => !u || !ukrytyAdresPanelu(x.href, u))
     return Promise.all(L.slice(0, 20).map(async (x) => ({ href: x.href, czas: x.czas, nazwa: x.nowy ? 'nowy materiał' : await nazwaDlaAdresu(x.href) })))
 }

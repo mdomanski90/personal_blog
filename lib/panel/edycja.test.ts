@@ -58,6 +58,16 @@ test('cofnij i ponów: pisanie w jednym polu to jeden krok, inne pole – osobny
     e.ponow(); e.ponow(); assert.deepEqual([e.podglad().dane, e.podglad().ponow], [{ t: 'Abcd', o: 'y' }, false])
     e.zniszcz()
 })
+test('przeciąganie: wiele zmian bez kroku, jeden krok „cofnij” po puszczeniu', async () => {
+    const { z } = serwer(), e = await nowa(z), przed = e.podglad().dane!
+    for (const t of ['1', '2', '3']) e.zmien((d) => ({ ...d, t }), '', false)
+    assert.equal(e.podglad().cofnij, false)
+    e.zapamietaj(przed)
+    assert.deepEqual([e.podglad().dane?.t, e.podglad().cofnij, e.podglad().stan], ['3', true, 'zmiany'])
+    e.cofnij()
+    assert.deepEqual([e.podglad().dane?.t, e.podglad().stan], ['A', 'zapisane'])
+    e.zniszcz()
+})
 test('bez internetu: zmiany zostają, szkic wysyła się sam po powrocie', async () => {
     const { s, z } = serwer(), e = await nowa(z)
     s.siec = false

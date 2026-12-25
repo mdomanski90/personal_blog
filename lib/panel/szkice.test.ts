@@ -21,7 +21,7 @@ test('szkic pozycji: zapis, odczyt, lista, usunięcie; plik poza treścią stron
 })
 test('szkic: tylko znane rodzaje i bezpieczne identyfikatory; trasa wymaga panelu', () => {
     assert.ok(dobrySzkic('material', 'akt-1868'))
-    for (const [r, i] of [['material', '../x'], ['material', 'a/b'], ['plan', 'a'], ['osoba', ''], ['osoba', 'a.b']]) assert.ok(!dobrySzkic(r, i), `${r} ${i}`)
+    for (const [r, i] of [['material', '../x'], ['material', 'a/b'], ['wpis', 'a'], ['osoba', ''], ['osoba', 'a.b']]) assert.ok(!dobrySzkic(r, i), `${r} ${i}`)
     for (const m of ['GET', 'PUT', 'DELETE']) assert.deepEqual(uprawnieniaTrasy('/api/keystatic/panel/szkic', m), ['panel'])
     assert.deepEqual(uprawnieniaTrasy('/api/keystatic/osoby/zrodla', 'POST'), ['osoby'])
 })

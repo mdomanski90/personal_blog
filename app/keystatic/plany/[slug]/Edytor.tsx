@@ -1,7 +1,8 @@
 'use client'
 
 // Edytor planu obiektu: podkłady i kalibracja, rysowanie (punkt, prostokąt, wielokąt, linia, napis), warstwy,
-// przyciąganie, miarka, duplikowanie i powielanie, zaznaczanie wielu, cofanie, autozapis, zdjęcia nagrobków z GPS.
+// przyciąganie, miarka, duplikowanie i powielanie, zaznaczanie wielu, cofanie, zdjęcia nagrobków z GPS.
+// Warsztat 25.12 (decyzja 3B): szkic zapisuje się sam, plan na stronie zmienia się dopiero po „zapisz” (wspólny pasek edytora).
 
 import * as React from 'react'
 import {
@@ -11,6 +12,10 @@ import {
 import { GRUPY, katalog, typGrobu, WARSTWY, type TypElementu, type UstawieniaPlanow, type Warstwa } from '@/lib/plany/typy'
 import { DOKLADNOSCI, RODZAJE_PLANU, RODZAJE_ZRODLA, ROZMIAR_STOPNIA, STYLE_PLANU, planGrobowy, rodzajPlanu, stopienNapisu, type RodzajPlanu, type Stopien } from '@/lib/plany/metadane'
 import { Uchwyt, useSzerokosc } from './Uchwyt'
+import { odmiana } from '@/lib/tekst'
+import type { Sciezka } from '@/lib/panel/scal'
+import PasekEdytora from '../../wspolne/PasekEdytora'
+import { szkicNaSerwerze, useEdycja } from '../../wspolne/useEdycja'
 import PolePowiazan, { CSS_POLA_POWIAZAN, type CelPowiazania } from '../../wspolne/PolePowiazan'
 import { IDENTYFIKACJE, type Identyfikacja } from '@/lib/plany/podstawa'
 import { katWMiejscu, kopia, obrocGeom, podgladDanych, propozycjaGrobu, przeniesDane, zamienDane, pozycjaStempla, przesun, przyciagnij, przyciagnijKat, rozlozRowno, rozmiarBokiem, rozmiarGrobu, wektor, wyrownajWLinie, type Przyciaganie, type WzorStempla } from '@/lib/plany/edycja'
@@ -25,7 +30,6 @@ import { Probka, WzoryProbek } from '@/app/components/plan/Probka'
 type VB = [number, number, number, number]
 type Narzedzie = 'wybierz' | 'stempel' | 'punkt' | 'prostokat' | 'wielokat' | 'linia' | 'napis' | 'miarka' | 'skala' | 'geo' | 'dopasuj'
 type Zakladka = 'element' | 'plan' | 'podklady' | 'warstwy' | 'zdjecia'
-type Zapis = 'ok' | 'zmiany' | 'zapisuje' | 'blad' | 'odrzucony' | 'konflikt'
 
 const NARZEDZIA: { id: Narzedzie; nazwa: string; klawisz: string }[] = [
     { id: 'wybierz', nazwa: 'wybierz', klawisz: '1' },
@@ -90,8 +94,46 @@ function Kontury({ elementy, r }: { elementy: Element[]; r: number }) {
 
 const KLUCZ_KOPII = (slug: string) => `plan-niezapisany:${slug}`
 
+/** Niezapisana wersja sprzed 25.12 (szkic awaryjny na serwerze albo kopia w tej przeglądarce), jeśli różni się od planu. */
+async function dawnaKopia(slug: string, p: Plan): Promise<{ czas: string; plan: Plan; zrodlo: 'serwer' | 'przegladarka' } | null> {
+    const bez = (x: Plan) => JSON.stringify({ ...x, wersja: 0, zmieniono: '' })
+    const sz = (await fetch(`${API(slug)}/szkic`).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as { czas: string; plan: Plan } | null
+    let k: { czas: string; plan: Plan; zrodlo: 'serwer' | 'przegladarka' } | null = sz?.plan ? { czas: sz.czas, plan: sz.plan, zrodlo: 'serwer' } : null
+    if (!k) try {
+        const d = JSON.parse(localStorage.getItem(KLUCZ_KOPII(slug)) ?? 'null') as { czas: string; plan: Plan } | null
+        if (d?.plan && (!p.zmieniono || d.czas > p.zmieniono)) k = { ...d, zrodlo: 'przegladarka' }
+        else localStorage.removeItem(KLUCZ_KOPII(slug))
+    } catch { /* brak dostępu do pamięci przeglądarki */ }
+    if (k && bez(k.plan) !== bez(p)) return k
+    if (sz) usunDawnaKopie(slug)
+    return null
+}
+function usunDawnaKopie(slug: string) {
+    fetch(`${API(slug)}/szkic`, { method: 'DELETE' }).catch(() => {})
+    try { localStorage.removeItem(KLUCZ_KOPII(slug)) } catch { /* nic */ }
+}
+
+const POLA_PLANU: Record<string, string> = { tytul: 'tytuł', opis: 'opis', widocznosc: 'widoczność', skala: 'skala', obrot: 'obrót', geo: 'punkty geo', podklady: 'podkład', warstwy: 'warstwy', nazwa: 'nazwa', napis: 'napis', osoby: 'osoby', zdjecia: 'zdjęcia', g: 'położenie i kształt', etykieta: 'miejsce napisu', oznaczenie: 'numer grobu', numeracjaKwatery: 'numeracja kwatery', macierz: 'dopasowanie podkładu', material: 'materiał', etap: 'status', stan: 'stan', uwagi: 'uwagi', typ: 'typ', miejsce: 'miejsce', obiekt: 'obiekt' }
+/** Nazwa pola w oknie „porównaj”: element po numerze grobu albo nazwie, potem pole. */
+function etykietaPlanu(s: Sciezka, p: Plan, baza: Plan | null, typy: Map<string, TypElementu>): string {
+    if (s[0] === 'elementy' && s[1]) {
+        const id = s[1].slice(1), e = p.elementy.find((x) => x.id === id) ?? baza?.elementy.find((x) => x.id === id), nr = numerTekst(numeryPlanu(p).get(id))
+        return [nr ? `grób ${nr}` : e?.nazwa?.split('\n')[0] || (e && typy.get(e.typ)?.nazwa) || 'element', s[2] ? POLA_PLANU[s[2]] ?? s[2] : ''].filter(Boolean).join(' – ')
+    }
+    return POLA_PLANU[s[0]] ?? s[0]
+}
+function wartoscPlanu(w: unknown, s: Sciezka): string {
+    if (s.at(-1) === 'g' && w) {
+        const g = w as Geometria, l = (n: number) => Math.round(n).toLocaleString('pl-PL'), [x, y] = srodek(g)
+        return `środek: ${l(x)} od lewej, ${l(y)} od góry` + (g.k === 'r' ? `; wymiary ${l(g.w)} × ${l(g.h)}, obrót ${l(g.a)}°` : g.k === 'w' || g.k === 'l' ? `; punktów: ${g.p.length}` : '')
+    }
+    if (s.at(-1) === 'osoby' && Array.isArray(w)) return (w as Osoba[]).map((o) => o.nazwa).join(', ') || '(brak)'
+    if (s.at(-1) === 'zdjecia' && Array.isArray(w)) return `zdjęć: ${w.length}`
+    if (s.length === 2 && s[0] === 'elementy' && w) return 'element zostaje (ze zmianami)'
+    return w === undefined || w === null || w === '' ? '(puste)' : typeof w === 'string' || typeof w === 'number' ? String(w) : JSON.stringify(w).slice(0, 400)
+}
+
 export default function Edytor({ slug }: { slug: string }) {
-    const [plan, ustawPlanSurowo] = React.useState<Plan | null>(null)
     const [ust, ustawUst] = React.useState<UstawieniaPlanow>({ progLat: 30, ukryteTypy: [], wlasneTypy: [] })
     const [listy, ustawListy] = React.useState<Listy>({ miejsca: [], obiekty: [], materialy: [], cele: [] })
     // PH-21: szerokości paleta / panel – uchwyty, zapamiętane w przeglądarce
@@ -100,8 +142,6 @@ export default function Edytor({ slug }: { slug: string }) {
     // PH-22: zwinięte grupy typów – osobno dla każdego rodzaju planu (domyślnie rozwinięte grupy właściwe dla rodzaju)
     const [pamiecGrup, ustawPamiecGrup] = React.useState<Record<string, string[]>>({})
     React.useEffect(() => { try { const z = JSON.parse(localStorage.getItem('plan-grupy') ?? '{}'); if (z && typeof z === 'object') ustawPamiecGrup(z) } catch { /* bez pamięci */ } }, [])
-    const [blad, ustawBlad] = React.useState('')
-    const [zapis, ustawZapis] = React.useState<Zapis>('ok')
     const [zazn, ustawZazn] = React.useState<Set<string>>(new Set())
     const zaznRef = React.useRef(zazn) // P6a: miejsce pracy dla „wróć do pracy” (nagłówek przy zapisie)
     zaznRef.current = zazn
@@ -132,21 +172,54 @@ export default function Edytor({ slug }: { slug: string }) {
     const [pozycja, ustawPozycja] = React.useState<{ lat: number; lon: number; acc: number } | null>(null)
     const [osobyDrzewa, ustawOsobyDrzewa] = React.useState<SkrotOsoby[] | null>(null)
     const svgRef = React.useRef<SVGSVGElement>(null)
-    const historia = React.useRef<Plan[]>([])
-    const naprzod = React.useRef<Plan[]>([])
-    const brudny = React.useRef(false)
-    // autozapis: numer wersji z serwera i jeden zapis naraz (inaczej drugi zapis szedł ze starą wersją → fałszywy konflikt)
-    const wersjaRef = React.useRef(0)
-    const wTrakcie = React.useRef(false)
+    const pierwszeWczytanie = React.useRef(true)
+    /** niezapisana wersja sprzed 25.12: dawny szkic awaryjny na serwerze albo kopia z tej przeglądarki */
     const [kopiaPrz, ustawKopiaPrz] = React.useState<{ czas: string; plan: Plan; zrodlo: 'serwer' | 'przegladarka' } | null>(null)
-    const szkicZapisany = React.useRef(false)
-    const [ponownie, ustawPonownie] = React.useState(0)
-    const [ostatniZapis, ustawOstatniZapis] = React.useState<Date | null>(null)
-    const natychmiast = React.useRef(false)
-    const planRef = React.useRef<Plan | null>(null)
-    planRef.current = plan
     const schowek = React.useRef<Element[] | null>(null)
     const ostatniaKopia = React.useRef<{ ids: string[]; off: Pkt } | null>(null)
+
+    // ---------- wczytanie, szkic, zapis ----------
+    const e0 = useEdycja<Plan, number>(() => ({
+        wczytaj: async () => {
+            const r = await fetch(API(slug), { cache: 'no-store' }).catch(() => null)
+            if (!r?.ok) return { ok: false, blad: r?.status === 404 ? 'Nie ma takiego planu.' : r?.status === 401 ? 'Brak dostępu – edytor działa tylko za hasłem panelu.' : 'Nie udało się wczytać planu.' }
+            const p = (await r.json()) as Plan
+            if (pierwszeWczytanie.current) {
+                pierwszeWczytanie.current = false
+                const l = await fetch('/api/keystatic/plany').then((x) => x.json()).catch(() => null)
+                if (!l) return { ok: false, blad: 'Nie udało się wczytać planu.' }
+                ustawUst(l.ustawienia)
+                ustawListy({ miejsca: l.miejsca, obiekty: l.obiekty, materialy: l.materialy ?? [], cele: l.cele ?? [] })
+                // ?el=<id> (z panelu zgłoszeń): zaznacz element i pokaż go
+                const elId = new URLSearchParams(window.location.search).get('el')
+                const e = elId ? p.elementy.find((x) => x.id === elId) : null
+                if (e) {
+                    const k = poczatkowyKadr(p), [cx, cy] = srodek(e.g), w = Math.min(k[2], jednostka(p) * 30), h = (w * k[3]) / k[2]
+                    ustawVb([cx - w / 2, cy - h / 2, w, h]); ustawZazn(new Set([e.id])); ustawWzorId(e.id)
+                } else ustawVb(poczatkowyKadr(p))
+                void dawnaKopia(slug, p).then(ustawKopiaPrz)
+            }
+            // wersja i czas zapisu osobno – nie są zmianą planu
+            return { ok: true, dane: { ...p, wersja: 0, zmieniono: '' }, wersja: p.wersja, zapisano: p.zmieniono || null }
+        },
+        zapisz: async (n, baza, wersja) => {
+            const r = await fetch(API(slug), { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Miejsce-Pracy': encodeURIComponent([...zaznRef.current][0] ?? '') }, body: JSON.stringify({ ...n, wersja }) }).catch(() => null)
+            const j = r ? await r.json().catch(() => null) : null
+            // 422: np. zapis dodałby powtórzony numer grobu – komunikat z serwera
+            if (!r?.ok || !j) return { ok: false, konflikt: r?.status === 409, blad: r?.status === 422 && j?.blad ? j.blad : r ? j?.blad ?? `błąd serwera (${r.status}).` : 'brak połączenia z serwerem.' }
+            // pliki podkładów usuniętych z planu – do kosza dopiero teraz, gdy strona już ich nie używa („cofnij” i zapis przywracają je same)
+            const uzywane = new Set(n.podklady.map((x) => x.plik))
+            for (const pd of baza.podklady) if (pd.plik && !pd.material && !uzywane.has(pd.plik)) void fetch(`${API(slug)}/plik?plik=${encodeURIComponent(pd.plik)}`, { method: 'DELETE' }).catch(() => {})
+            return { ok: true, dane: n, wersja: j.wersja, ...(j.przywrocone?.length ? { komunikat: `Wróciły z kosza pliki, do których plan znów się odwołuje: ${j.przywrocone.join(', ')}.` } : {}) }
+        },
+        // położenie, numer i dopasowanie to całości – nigdy x od jednej osoby, a y od drugiej
+        calosci: ['g', 'etykieta', 'oznaczenie', 'numeracjaKwatery', 'geo', 'macierz', 'material'],
+        szkic: szkicNaSerwerze('plan', slug),
+    }), false)
+    const { dane: plan, zmien: zmienE, zapamietaj, cofnijZmiane: cofnij, ponowZmiane: ponow } = e0
+    const planRef = React.useRef<Plan | null>(null)
+    React.useEffect(() => { planRef.current = plan }, [plan])
+    const zmien = React.useCallback((f: (p: Plan) => Plan, bezHistorii = false) => zmienE(f, '', !bezHistorii), [zmienE])
 
     const typy = React.useMemo(() => katalog(ust), [ust])
     const ukryteTypy = React.useMemo(() => new Set(ust.ukryteTypy), [ust])
@@ -156,142 +229,10 @@ export default function Edytor({ slug }: { slug: string }) {
     const [roznice, ustawRoznice] = React.useState<Roznice | null>(null)
     const pokaz = (t: string) => { ustawKomunikat(t); window.setTimeout(() => ustawKomunikat((k) => (k === t ? '' : k)), 6000) }
 
-    // ---------- wczytanie ----------
-    React.useEffect(() => {
-        Promise.all([fetch(API(slug)).then((r) => (r.ok ? r.json() : Promise.reject(r.status))), fetch('/api/keystatic/plany').then((r) => r.json())])
-            .then(([p, l]) => {
-                wersjaRef.current = p.wersja
-                if (p.zmieniono) ustawOstatniZapis(new Date(p.zmieniono))
-                ustawPlanSurowo(p)
-                // niezapisane zmiany z poprzedniej sesji: szkic na serwerze (etap 1), a jednorazowo także dawna kopia z tej przeglądarki
-                const bez = (x: Plan) => JSON.stringify({ ...x, wersja: 0, zmieniono: '' })
-                fetch(`${API(slug)}/szkic`).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((sz: { czas: string; plan: Plan } | null) => {
-                    let k: { czas: string; plan: Plan; zrodlo: 'serwer' | 'przegladarka' } | null = sz?.plan ? { czas: sz.czas, plan: sz.plan, zrodlo: 'serwer' } : null
-                    if (!k) try {
-                        const d = JSON.parse(localStorage.getItem(KLUCZ_KOPII(slug)) ?? 'null') as { czas: string; plan: Plan } | null
-                        if (d?.plan && (!p.zmieniono || d.czas > p.zmieniono)) k = { ...d, zrodlo: 'przegladarka' }
-                        else localStorage.removeItem(KLUCZ_KOPII(slug))
-                    } catch { /* brak dostępu do pamięci przeglądarki */ }
-                    if (k && bez(k.plan) !== bez(p)) ustawKopiaPrz(k)
-                    else if (sz) fetch(`${API(slug)}/szkic`, { method: 'DELETE' }).catch(() => {})
-                })
-                ustawUst(l.ustawienia)
-                ustawListy({ miejsca: l.miejsca, obiekty: l.obiekty, materialy: l.materialy ?? [], cele: l.cele ?? [] })
-                // ?el=<id> (z panelu zgłoszeń): zaznacz element i pokaż go
-                const elId = new URLSearchParams(window.location.search).get('el')
-                const e = elId ? (p as Plan).elementy.find((x) => x.id === elId) : null
-                if (e) {
-                    const k = poczatkowyKadr(p), [cx, cy] = srodek(e.g), w = Math.min(k[2], jednostka(p) * 30), h = (w * k[3]) / k[2]
-                    ustawVb([cx - w / 2, cy - h / 2, w, h]); ustawZazn(new Set([e.id])); ustawWzorId(e.id)
-                } else ustawVb(poczatkowyKadr(p))
-            })
-            .catch((e) => ustawBlad(e === 404 ? 'Nie ma takiego planu.' : e === 401 ? 'Brak dostępu – edytor działa tylko za hasłem panelu.' : 'Nie udało się wczytać planu.'))
-    }, [slug])
-
-    // ---------- zmiany z historią ----------
-    const zmien = React.useCallback((f: (p: Plan) => Plan, bezHistorii = false) => {
-        ustawPlanSurowo((p) => {
-            if (!p) return p
-            const n = f(p)
-            if (n === p) return p
-            if (!bezHistorii) {
-                historia.current.push(p)
-                if (historia.current.length > 150) historia.current.shift()
-                naprzod.current = []
-            }
-            brudny.current = true
-            return n
-        })
-        ustawZapis('zmiany')
-    }, [])
     const zmienElementy = React.useCallback((zm: Map<string, Partial<Element> | null>, nowe: Element[] = []) => {
         // poZmianieDanych: grób „narysowany” po wpisaniu danych → „opracowany”; dawne pole `weryfikacja` znika przy zmianie statusu
         zmien((p) => ({ ...p, elementy: [...p.elementy.flatMap((e) => (zm.has(e.id) ? (zm.get(e.id) === null ? [] : [{ ...e, ...poZmianieDanych(e, zm.get(e.id)!, typy.get(e.typ)) } as Element]) : [e])), ...nowe] }))
     }, [zmien, typy])
-    const cofnij = () => {
-        const p = historia.current.pop()
-        if (!p || !plan) return
-        naprzod.current.push(plan)
-        ustawPlanSurowo({ ...p, wersja: plan.wersja })
-        brudny.current = true
-        ustawZapis('zmiany')
-    }
-    const ponow = () => {
-        const p = naprzod.current.pop()
-        if (!p || !plan) return
-        historia.current.push(plan)
-        ustawPlanSurowo({ ...p, wersja: plan.wersja })
-        brudny.current = true
-        ustawZapis('zmiany')
-    }
-
-    // ---------- autozapis ----------
-    /** Szkic awaryjny na serwerze – gdy zapis planu się nie udał (konflikt z innym oknem, błąd serwera). Nic w pamięci przeglądarki. */
-    const zapiszKopie = React.useCallback(() => {
-        if (!planRef.current) return
-        fetch(`${API(slug)}/szkic`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...planRef.current, wersja: wersjaRef.current }) })
-            .then((r) => { if (r.ok) szkicZapisany.current = true }).catch(() => { /* serwer nieosiągalny – zmiany zostają w oknie, ponawiamy zapis */ })
-    }, [slug])
-    const usunSzkic = React.useCallback(() => {
-        szkicZapisany.current = false
-        fetch(`${API(slug)}/szkic`, { method: 'DELETE' }).catch(() => {})
-        try { localStorage.removeItem(KLUCZ_KOPII(slug)) } catch { /* nic */ }
-    }, [slug])
-    React.useEffect(() => {
-        if (!plan || !brudny.current || zapis === 'konflikt' || wTrakcie.current) return
-        const zwloka = natychmiast.current ? 0 : 1200
-        natychmiast.current = false
-        const t = window.setTimeout(async () => {
-            const doZapisu = { ...planRef.current!, wersja: wersjaRef.current }
-            brudny.current = false
-            wTrakcie.current = true
-            ustawZapis('zapisuje')
-            const r = await fetch(API(slug), { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Miejsce-Pracy': encodeURIComponent([...zaznRef.current][0] ?? '') }, body: JSON.stringify(doZapisu) }).catch(() => null)
-            wTrakcie.current = false
-            if (r?.status === 409) { brudny.current = true; zapiszKopie(); ustawZapis('konflikt'); return }
-            // 422: zapis dodałby powtórzony numer grobu – ponawianie nic nie da; szkic na serwerze, komunikat, czekamy na poprawkę
-            if (r?.status === 422) { brudny.current = true; zapiszKopie(); ustawZapis('odrzucony'); const j = await r.json().catch(() => null); pokaz(j?.blad ?? 'Zapis odrzucony.'); return }
-            if (!r?.ok) { brudny.current = true; zapiszKopie(); ustawZapis('blad'); window.setTimeout(() => ustawPonownie((x) => x + 1), 4000); return }
-            const j = await r.json()
-            wersjaRef.current = j.wersja
-            if (j.przywrocone?.length) pokaz(`Wróciły z kosza pliki, do których plan znów się odwołuje: ${j.przywrocone.join(', ')}.`)
-            ustawOstatniZapis(j.zmieniono ? new Date(j.zmieniono) : new Date())
-            ustawPlanSurowo((p) => (p ? { ...p, wersja: j.wersja, zmieniono: j.zmieniono } : p))
-            if (brudny.current) ustawPonownie((x) => x + 1) // zmiany w trakcie zapisu – kolejny zapis
-            else {
-                ustawZapis('ok')
-                if (szkicZapisany.current && !kopiaPrzRef.current) usunSzkic() // zapis się udał – szkic awaryjny niepotrzebny
-            }
-        }, zwloka)
-        return () => window.clearTimeout(t)
-    }, [plan, slug, zapis, ponownie, zapiszKopie, usunSzkic])
-    React.useEffect(() => {
-        const ostrz = (e: BeforeUnloadEvent) => { if (brudny.current || wTrakcie.current) { e.preventDefault(); e.returnValue = '' } }
-        window.addEventListener('beforeunload', ostrz)
-        return () => window.removeEventListener('beforeunload', ostrz)
-    }, [])
-    const kopiaPrzRef = React.useRef(kopiaPrz)
-    kopiaPrzRef.current = kopiaPrz
-    /** „zapisz teraz” (Ctrl+S): zapis od razu, także bez zmian – dla pewności, że serwer ma aktualny plan */
-    const zapiszTeraz = () => {
-        if (zapisRef.current === 'konflikt') { pokaz('Plan zmieniono w innym oknie – wybierz „zachowaj moją wersję” albo „wczytaj z serwera”.'); return }
-        brudny.current = true
-        natychmiast.current = !wTrakcie.current
-        ustawZapis('zmiany')
-        ustawPonownie((x) => x + 1)
-    }
-    const zapisRef = React.useRef(zapis)
-    zapisRef.current = zapis
-    const zapiszTerazRef = React.useRef(zapiszTeraz)
-    zapiszTerazRef.current = zapiszTeraz
-    /** konflikt: zachowaj wersję z tego okna (nadpisz serwer) */
-    const zachowajMoja = async () => {
-        const r = await fetch(API(slug)).then((x) => (x.ok ? x.json() : null)).catch(() => null)
-        if (!r) { pokaz('Nie udało się połączyć z serwerem.'); return }
-        wersjaRef.current = r.wersja
-        brudny.current = true
-        ustawZapis('zmiany')
-    }
     const pobierzPlik = () => {
         if (!planRef.current) return
         const a = document.createElement('a')
@@ -301,13 +242,9 @@ export default function Edytor({ slug }: { slug: string }) {
         window.setTimeout(() => URL.revokeObjectURL(a.href), 2000)
     }
     const przywrocKopie = () => {
-        if (!kopiaPrz || !plan) return
-        historia.current.push(plan)
-        ustawPlanSurowo({ ...kopiaPrz.plan, slug: plan.slug, wersja: wersjaRef.current, podklady: kopiaPrz.plan.podklady ?? plan.podklady })
-        brudny.current = true
-        ustawZapis('zmiany')
-        ustawKopiaPrz(null)
-        usunSzkic()
+        if (!kopiaPrz) return
+        zmien((p) => ({ ...kopiaPrz.plan, slug: p.slug, wersja: 0, zmieniono: '', podklady: kopiaPrz.plan.podklady ?? p.podklady }))
+        usunDawnaKopie(slug); ustawKopiaPrz(null)
     }
 
     // ---------- pomocnicze ----------
@@ -425,7 +362,6 @@ export default function Edytor({ slug }: { slug: string }) {
             const w = await wyslijPlik(f, 'zdjecie')
             const zd: Zdjecie = { plik: w.plik, ...(pozycja ? { lat: +pozycja.lat.toFixed(6), lon: +pozycja.lon.toFixed(6) } : {}), data: new Date().toISOString().slice(0, 19) }
             zmien((p) => ({ ...p, elementy: p.elementy.map((x) => (x.id === id ? { ...x, ...poZmianieDanych(x, { zdjecia: [...(x.zdjecia ?? []), zd] }, typy.get(x.typ)) } : x)) }))
-            natychmiast.current = true
             pokaz('Zdjęcie przypięte.')
         } catch (e) { pokaz(e instanceof Error ? e.message : 'błąd') }
     }
@@ -696,8 +632,7 @@ export default function Edytor({ slug }: { slug: string }) {
             if (r.orig && (r.rodzaj === 'przesun' || r.rodzaj === 'obrot' || r.rodzaj === 'rozmiar' || r.rodzaj === 'bok' || r.rodzaj === 'wierzcholek' || r.rodzaj === 'etykieta')) {
                 // zapis do historii: stan sprzed przeciągania
                 const przed = { ...plan, elementy: plan.elementy.map((x) => r.orig!.get(x.id) ?? x).filter((x) => !r.kopie?.includes(x.id)) }
-                historia.current.push(przed); naprzod.current = []
-                brudny.current = true; ustawZapis('zmiany')
+                zapamietaj(przed)
                 if (r.rodzaj === 'przesun') {
                     const [first] = r.orig.keys(), now = plan.elementy.find((x) => x.id === first), o = r.orig.get(first)!
                     if (now) { const [a, b] = srodek(now.g), [c, d] = srodek(o.g); if (r.kopie) ostatniaKopia.current = { ids: r.kopie, off: [a - c, b - d] }; else poRuchu(a - c, b - d) }
@@ -761,7 +696,7 @@ export default function Edytor({ slug }: { slug: string }) {
     // ---------- klawiatura ----------
     React.useEffect(() => {
         const dol = (e: KeyboardEvent) => {
-            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); zapiszTerazRef.current(); return }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void e0.zapisz(); return }
             if ((e.target as HTMLElement).closest('input,textarea,select')) return
             const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey
             if (e.key === ' ') { spacja.current = true; return }
@@ -880,6 +815,7 @@ export default function Edytor({ slug }: { slug: string }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [zazn])
 
+    const blad = e0.stan === 'blad' ? e0.blad : ''
     if (blad) return <Pelny><p style={{ padding: 24 }}>{blad} <a href="/keystatic/plany">← plany</a></p></Pelny>
     if (!plan) return <Pelny><p style={{ padding: 24 }}>wczytuję plan…</p></Pelny>
 
@@ -901,33 +837,24 @@ export default function Edytor({ slug }: { slug: string }) {
         <Pelny>
             <style>{CSS}</style>
             <WzoryProbek prefix={`${prefix}-sw`} />
+            <PasekEdytora e={e0} tytul={plan.tytul} podtytul={['plan', numery.size ? odmiana(numery.size, ['numer grobu', 'numery grobów', 'numerów grobów']) : odmiana(plan.elementy.length, ['element', 'elementy', 'elementów']), { publiczne: 'publiczny', bliscy: 'dla bliskich', ja: 'tylko ja' }[plan.widocznosc]].filter(Boolean).join(' · ')}
+                wstecz={{ href: '/keystatic/plany', nazwa: 'plany' }} etykieta={(s) => etykietaPlanu(s, plan, e0.baza, typy)} wartosc={wartoscPlanu} wiecej={<>
+                    <a href={`/plany/${plan.slug}`} target="_blank" rel="noreferrer">plan na stronie ↗</a>
+                    <button type="button" onClick={pobierzPlik}>pobierz plan jako plik</button>
+                </>} />
+            {kopiaPrz && <div className="pn-pasek-kom ed-kopia">{kopiaPrz.zrodlo === 'serwer' ? 'Na serwerze jest dawny szkic niezapisanej wersji planu' : 'W tej przeglądarce jest dawna kopia niezapisanej wersji planu'} z {new Date(kopiaPrz.czas).toLocaleString('pl-PL')}. <button className="ed-btn" onClick={przywrocKopie}>przywróć ją</button> <button className="ed-btn" onClick={() => { usunDawnaKopie(slug); ustawKopiaPrz(null) }}>odrzuć</button></div>}
             <header className={`ed-pasek${teren ? ' ed-pasek-teren' : ''} ed-tryb-${tryb}`}>
-                <a href="/keystatic/plany" className="ed-btn">← plany</a>
-                <b className="ed-tytul">{plan.tytul}</b>
-                <span className={`ed-zapis ed-zapis-${zapis}`}>{{ ok: 'zapisano', zmiany: 'zmiany…', zapisuje: 'zapisuję…', blad: 'błąd zapisu – ponawiam', odrzucony: 'zapis odrzucony – popraw powtórzony numer grobu', konflikt: 'plan zmieniono w innym oknie – zmiany z tego okna nie są jeszcze zapisane' }[zapis]}</span>
-                {kopiaPrz && <span className="ed-kopia">{kopiaPrz.zrodlo === 'serwer' ? 'Na serwerze jest szkic niezapisanej wersji planu' : 'W tej przeglądarce jest dawna kopia niezapisanej wersji planu'} z {new Date(kopiaPrz.czas).toLocaleString('pl-PL')}. <button className="ed-btn" onClick={przywrocKopie}>przywróć ją</button> <button className="ed-btn" onClick={() => { usunSzkic(); ustawKopiaPrz(null) }}>odrzuć</button></span>}
-                {zapis === 'konflikt' && <>
-                    <button className="ed-btn" onClick={zachowajMoja} title="Zapisz plan z tego okna na serwerze (zastąpi wersję z innego okna)">zachowaj moją wersję</button>
-                    <button className="ed-btn" onClick={() => { if (confirm('Wczytać plan z serwera? Zmiany z tego okna zostają w szkicu na serwerze – po wczytaniu możesz je przywrócić albo odrzucić.')) { brudny.current = false; zapiszKopie(); window.setTimeout(() => location.reload(), 600) } }}>wczytaj z serwera</button>
-                </>}
-                <span className="ed-ostatni" title={ostatniZapis ? `ostatni udany zapis na serwerze: ${ostatniZapis.toLocaleString('pl-PL')}` : 'ten plan nie był jeszcze zapisany z edytora'}>{ostatniZapis ? `zapis: ${ostatniZapis.toLocaleTimeString('pl-PL')}${ostatniZapis.toDateString() !== new Date().toDateString() ? ` (${ostatniZapis.toLocaleDateString('pl-PL')})` : ''}` : 'zapis: —'}</span>
-                <button className="ed-btn" onClick={zapiszTeraz} disabled={zapis === 'zapisuje'} title="Zapisz na serwerze teraz (Ctrl+S)">zapisz teraz</button>
-                <button className="ed-btn ed-nie-teren" onClick={pobierzPlik} title="Pobierz plan z tego okna jako plik .plan.json (kopia na komputer; można go zaimportować na liście planów)">pobierz</button>
-                <span className="ed-sep ed-nie-teren" />
                 <div className="ed-seg ed-nie-teren" role="group" aria-label="tryb pracy">{TRYBY.map(([t, n, o]) => <button key={t} aria-pressed={tryb === t} title={o} onClick={() => ustawTryb(t)}>{n}</button>)}</div>
                 {tryb !== 'rysuj' && <button className="ed-btn ed-nie-teren" onClick={() => nastepnyDoZrobienia()} title="klawisz N">{tryb === 'sprawdz' ? 'następny niesprawdzony' : 'następny nieopracowany'}</button>}
                 <span className="ed-sep ed-nie-teren ed-tylko-rysuj" />
                 <div className="ed-seg ed-nie-teren ed-tylko-rysuj">{NARZEDZIA.map((n) => <button key={n.id} aria-pressed={narz === n.id} title={`${n.nazwa} (${n.klawisz})`} onClick={() => wybierzNarzedzie(n.id)}>{n.nazwa}</button>)}</div>
                 <span className="ed-sep ed-nie-teren" />
-                <button className="ed-btn" onClick={cofnij} disabled={!historia.current.length} title="Cofnij (Ctrl+Z)">cofnij</button>
-                <button className="ed-btn" onClick={ponow} disabled={!naprzod.current.length} title="Ponów (Ctrl+Shift+Z)">ponów</button>
                 <label className="ed-ch ed-nie-teren ed-tylko-rysuj" title="Przyciąganie do wierzchołków i krawędzi (Alt podczas rysowania wyłącza)"><input type="checkbox" checked={przyc.punkty} onChange={(e) => ustawPrzyc({ ...przyc, punkty: e.target.checked })} /> przyciąganie</label>
                 <label className="ed-ch ed-nie-teren ed-tylko-rysuj"><input type="checkbox" checked={przyc.siatka} onChange={(e) => ustawPrzyc({ ...przyc, siatka: e.target.checked })} /> siatka</label>
                 {przyc.siatka && <input className="ed-in" style={{ width: 64 }} type="number" min={1} value={przyc.krok} onChange={(e) => ustawPrzyc({ ...przyc, krok: Math.max(1, +e.target.value || 1) })} title="krok siatki (jednostki planu)" />}
                 {plan.podklady.some((p) => !ukrytePodklady.has(p.id)) && <label className="ed-ch" title="krycie rysunku nad podkładem">rysunek <input type="range" min={0.1} max={1} step={0.05} value={kryRys} onChange={(e) => ustawKryRys(+e.target.value)} style={{ width: 80 }} /></label>}
                 <span style={{ flex: 1 }} />
                 <button className="ed-btn" aria-pressed={teren} onClick={() => { if (!teren && plan.geo.length < 2) { pokaz('Tryb terenowy potrzebuje co najmniej 2 punktów geo (zakładka „plan”).'); return } ustawTeren(!teren); ustawNarz('wybierz') }} title="Na cmentarzu z telefonem: twoje położenie na planie, zdjęcie i „sprawdzony” jednym dotknięciem">w terenie</button>
-                <a className="ed-btn ed-nie-teren" href={`/plany/${plan.slug}`} target="_blank" rel="noreferrer">zobacz na stronie ↗</a>
             </header>
             <div className={`ed-glowna${teren ? ' ed-glowna-teren' : ''}`} style={{ gridTemplateColumns: teren || tryb !== 'rysuj' ? `minmax(0,1fr) 6px ${szerPanelu}px` : paletaOtwarta ? `${szerPalety}px 6px minmax(0,1fr) 6px ${szerPanelu}px` : `36px minmax(0,1fr) 6px ${szerPanelu}px` }}>
                 {!teren && tryb === 'rysuj' && <aside className="ed-paleta" aria-label="paleta typów">
@@ -1086,7 +1013,7 @@ export default function Edytor({ slug }: { slug: string }) {
                         <PanelPodkladow plan={plan} slug={slug} ukryte={ukrytePodklady} przelacz={(id) => ustawUkrytePodklady((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })}
                             wgraj={wgrajPodklad} zmien={(id, zm) => zmien((p) => ({ ...p, podklady: p.podklady.map((x) => (x.id === id ? { ...x, ...zm } : x)) }))}
                             materialy={listy.materialy} dodaj={(pd) => zmien((p) => ({ ...p, podklady: [...p.podklady, pd] }))}
-                            usun={(id) => { const pd = plan.podklady.find((x) => x.id === id); zmien((p) => ({ ...p, podklady: p.podklady.filter((x) => x.id !== id) })); if (pd && !pd.material && pd.plik) fetch(`${API(slug)}/plik?plik=${encodeURIComponent(pd.plik)}`, { method: 'DELETE' }) }}
+                            usun={(id) => { zmien((p) => ({ ...p, podklady: p.podklady.filter((x) => x.id !== id) })) }}
                             dop={dop} zacznijDop={(id) => { ustawDop({ podklad: id, pary: [] }); ustawNarz('dopasuj') }} anulujDop={() => { ustawDop(null); ustawNarz('wybierz') }}
                             zastosujDop={() => {
                                 if (!dop) return
@@ -1455,7 +1382,7 @@ function PanelElementu({ e, plan, typy, ukryteTypy, numer, skala, fmt, slug, zmi
     const utworzKarte = async (i: number) => {
         const o = osoby[i], cz = o.nazwa.trim().split(/\s+/)
         const nazwisko = cz.length > 1 ? cz[cz.length - 1] : cz[0], imiona = cz.length > 1 ? cz.slice(0, -1).join(' ') : ''
-        if (!confirm(`Utworzyć kartę osoby?\nimiona: ${imiona || '–'}\nnazwisko: ${nazwisko}\nur.: ${o.ur || '–'} · zm.: ${o.zm || '–'}\n\nKarta powstanie w dziale „osoby” bez rodziny; uzupełnisz ją tam.`)) return
+        if (!confirm(`Utworzyć kartę osoby?\nimiona: ${imiona || '–'}\nnazwisko: ${nazwisko}\nur.: ${o.ur || '–'} · zm.: ${o.zm || '–'}\n\nKarta powstanie w dziale „osoby” bez rodziny; uzupełnisz ją tam. Powiązanie z grobem zapisze się razem z planem.`)) return
         const r = await fetch('/api/keystatic/osoby', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ akcja: 'nowa', imiona, nazwisko, ur: o.ur, zm: o.zm, zGrobu: { plan: slug, grob: e.id } }) }).catch(() => null)
         const j = r ? await r.json().catch(() => null) : null
         if (!r?.ok || !j?.id) { ustawBladKarty(j?.blad ?? 'Nie udało się utworzyć karty.'); return }
@@ -1836,7 +1763,7 @@ p.ed-maly,span.ed-maly{cursor:default}
 .ed-dop-zr{fill:#db2777;stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}.ed-dop-cel{fill:#059669;stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
 .ed-dop-l{stroke:#db2777;stroke-width:1.5;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
 .ed-siatka{stroke:#a39d91;stroke-opacity:.35;stroke-width:1;vector-effect:non-scaling-stroke;fill:none}
-.ed-zapis{font-size:12px;color:var(--pn-szary)}.ed-ostatni{font-size:12px;color:var(--pn-szary);white-space:nowrap;font-variant-numeric:tabular-nums}.ed-napis{font-family:var(--font-jetbrains),monospace;text-align:center;white-space:pre}.ed-uch-bok{cursor:ew-resize}.ed-duch-ok{stroke:#15803d!important;fill:rgba(21,128,61,.15)!important}.ed-filtr{fill:none;stroke:#ea580c;stroke-width:2.2;vector-effect:non-scaling-stroke}.ed-ja{fill:#0a6fe0;stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke}.ed-ja-acc{fill:rgba(10,111,224,.12);stroke:rgba(10,111,224,.5);stroke-width:1;vector-effect:non-scaling-stroke}
+.ed-napis{font-family:var(--font-jetbrains),monospace;text-align:center;white-space:pre}.ed-uch-bok{cursor:ew-resize}.ed-duch-ok{stroke:#15803d!important;fill:rgba(21,128,61,.15)!important}.ed-filtr{fill:none;stroke:#ea580c;stroke-width:2.2;vector-effect:non-scaling-stroke}.ed-ja{fill:#0a6fe0;stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke}.ed-ja-acc{fill:rgba(10,111,224,.12);stroke:rgba(10,111,224,.5);stroke-width:1;vector-effect:non-scaling-stroke}
 /* filtry grobów jako żetony w torze */
 .ed-staty{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:2px;align-items:center;font-size:12px;background:var(--pn-tor);border-radius:8px;padding:2px;max-width:calc(100% - 70px)}
 .ed-staty>span{padding:0 8px}
@@ -1846,8 +1773,7 @@ p.ed-maly,span.ed-maly{cursor:default}
 .ed-teren{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px;background:var(--pn-karta);border:1px solid var(--pn-linia);border-radius:10px;padding:8px;box-shadow:0 2px 12px var(--pn-cien)}.ed-teren .ed-rzad{flex-wrap:wrap}.ed-teren-info{font-size:13px;font-weight:600}.ed-wyl{opacity:.45;pointer-events:none}.ed-glowna-teren .ed-pomoc,.ed-glowna-teren .ed-akcje{display:none}
 .ed-osoba{display:flex;flex-direction:column;gap:3px;position:relative}.ed-podp{display:flex;flex-direction:column;border:1px solid var(--pn-linia);border-radius:6px;overflow:hidden;background:var(--pn-pole)}.ed-podp button{display:flex;justify-content:space-between;gap:8px;text-align:left;font:inherit;font-size:12.5px;padding:5px 8px;border:0;border-bottom:1px solid var(--pn-linia2);background:transparent;color:inherit;cursor:pointer}.ed-podp button:hover{background:color-mix(in srgb,var(--pn-wyp) 10%,transparent)}
 .ed-link{border:0;background:none;padding:0;font:inherit;color:var(--pn-akcent);cursor:pointer;text-decoration:underline}
-.ed-kopia{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;background:var(--pn-pole);border:1px solid var(--pn-linia);color:var(--pn-tekst);padding:2px 8px;border-radius:6px}
-.ed-zapis-blad,.ed-zapis-konflikt,.ed-zapis-odrzucony{color:var(--pn-blad)}.ed-zapis-ok{color:var(--pn-ok)}
+.ed-kopia{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ed-pelny>.pn-pasek-edytora{position:relative;top:0;margin:0;flex:none}.ed-pelny>.pn-pasek-kom{margin:0;border-width:0 0 1px;border-radius:0;flex:none}
 @media (max-width:900px){.ed-uchwyt{display:none}.ed-glowna{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(55vh,1fr) auto}.ed-paleta>.ed-btn{flex:none;justify-content:center}.ed-paleta{border-right:0;border-bottom:1px solid var(--pn-linia);max-height:30vh}.ed-panel{border-left:0;border-top:1px solid var(--pn-linia);max-height:45vh}}
 .ed-pasek-teren .ed-nie-teren{display:none!important}.ed-pasek:not(.ed-tryb-rysuj) .ed-tylko-rysuj{display:none!important}@media (max-width:900px){.ed-glowna-teren{grid-template-rows:minmax(64vh,1fr) auto!important}.ed-glowna-teren .ed-panel{max-height:32vh}.ed-teren{left:4px;right:4px;bottom:4px;padding:6px;gap:4px}}@media (pointer:coarse){.ed-btn,.ed-seg button,.ed-zakl button,.ed-akcje button,.ed-in{height:44px}.ed-uch{stroke-width:3}}
 `
