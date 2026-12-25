@@ -1101,6 +1101,15 @@ html[data-emblemat] .emblemat-rysuj .emblemat-tresc{animation:none;opacity:1}
 .karta-mapa-pasek{padding:6px}
 .karta-mapa-pole{position:relative}
 .karta-mapa-wnetrze{position:absolute;inset:0}
+/* łatka 25.12 (A3-02): komunikat w miejscu mapy, której przeglądarka nie pokaże */
+.mapa-brak{border:1px solid var(--linia-podzialu);border-radius:8px;background:var(--tlo-sekcji)}
+.mapa-brak .k-kom{margin:0}
+.karta-mapa-wnetrze .mapa-brak{height:100%;box-sizing:border-box;overflow:auto;border:0;border-radius:0}
+.karta-mapa-pole:has(.mapa-brak){height:auto!important} /* bez mapy nie zostaje pusta ramka jej wysokości */
+.karta-mapa-wnetrze:has(.mapa-brak){position:static}
+.karta-mapa-wnetrze .mapa-brak .k-kom{padding:10px 12px;font-size:var(--rozmiar-drobny)}
+/* ERR-04: błąd samego układu strony (app/global-error.tsx) */
+.blad-ukladu{max-width:66ch;margin:0 auto;padding:4rem 1.25rem;display:flex;flex-direction:column;gap:1rem}
 /* legenda mapy (P4, makieta 6): zwijana pod mapą – na mapie miejsc rozwinięta, z wierszem o podkładzie */
 .legenda-mapy{font-size:calc(13px * var(--font-scale,1))}
 .legenda-mapy>summary{cursor:pointer;color:var(--tekst-opis);width:fit-content;padding:4px 0} /* cel ≥ 24 px (WCAG 2.2, axe target-size) */
