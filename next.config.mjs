@@ -1,6 +1,12 @@
+import { kontekstKeystatic } from './scripts/keystatic-kontekst.mjs'
+
+const kontekst = kontekstKeystatic()
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  turbopack: {},
+  // warsztat 25.12: kontekst edytora Keystatic (opis w scripts/keystatic-kontekst.mjs)
+  turbopack: { resolveAlias: { '#ks-kontekst': kontekst?.plik ?? './lib/panel/ks-kontekst-brak.ts' } },
+  env: { KS_KONTEKST: kontekst?.nazwa ?? '' },
   async headers() {
     return [
       // P7b-2 (TER-06): service worker aplikacji „w terenie” leży w katalogu głównym (strony /keystatic bez sesji przekierowuje

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { MENU, NIEUKRYWALNE, adresEdycji, aktywna, listaZAdresuKeystatic, menuWgUstawien, migrujUstawieniaMenu, pozycjeDoUstawien, rodzajWidoku, stronaZAdresuKeystatic } from './menu'
+import { MENU, NIEUKRYWALNE, adresEdycji, aktywna, listaZAdresuKeystatic, menuWgUstawien, migrujUstawieniaMenu, pozycjeDoUstawien, rodzajWidoku, stronaZAdresuKeystatic, materialZAdresu } from './menu'
 
 const hrefy = () => MENU.flatMap((g) => [g.href, ...g.pozycje.map((p) => p.href)]).filter(Boolean) as string[]
 
@@ -78,7 +78,10 @@ test('„na stronie ↗”: pozycja Keystatic → strona publiczna; kolekcja bez
 test('P7a (D-PA-08): „edytuj tę stronę” – strona publiczna → edycja w panelu; listy i działy bez przycisku', () => {
     assert.equal(adresEdycji('/miejsca/testowo'), '/keystatic/collection/miejsca/item/testowo')
     assert.equal(adresEdycji('/wpisy/wpis-testowy/'), '/keystatic/collection/posts/item/wpis-testowy')
-    assert.equal(adresEdycji('/archiwum/mat-00?strona=2'), '/keystatic/collection/materialy/item/mat-00')
+    assert.equal(adresEdycji('/archiwum/mat-00?strona=2'), '/keystatic/panel/materialy/mat-00') // warsztat 25.12: jeden ekran materiału
+    assert.equal(stronaZAdresuKeystatic('/keystatic/panel/materialy/mat-00'), '/archiwum/mat-00')
+    assert.deepEqual(['/keystatic/panel/materialy/mat-00/objasnienia', '/keystatic/panel/materialy/nowy', '/keystatic/panel/materialy'].map(materialZAdresu), ['mat-00', null, null])
+    assert.ok(aktywna('/keystatic/panel/lista/materialy', '/keystatic/panel/materialy/mat-00', '') && !aktywna('/keystatic/panel/materialy', '/keystatic/panel/materialy/mat-00', ''))
     assert.equal(adresEdycji('/archiwum/zbiory/zb-1'), '/keystatic/collection/zbiory/item/zb-1')
     assert.equal(adresEdycji('/biblioteka/slownik/arenda'), '/keystatic/collection/hasla/item/arenda')
     assert.equal(adresEdycji('/osoby/os-jan'), '/keystatic/osoby/os-jan')

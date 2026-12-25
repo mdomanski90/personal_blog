@@ -5,6 +5,7 @@
 // Do pliku pozycji należą też jej pliki: katalog `content/<kolekcja>/<slug>/`, zdjęcia `pliki-archiwum/<kolekcja>/<slug>/`,
 // `public/images/<kolekcja>/<slug>/`, strony skanów materiału `pliki-archiwum/strony/<slug>/`, pliki planu `pliki-archiwum/plany/<slug>/`.
 // Czysta część (bez fs) ma test; skan katalogów – `ukrytePozycje()` (pamięć na 2 s – jedno żądanie panelu pyta wiele razy).
+import { materialZAdresu } from '../panel/menu'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as yaml from 'js-yaml'
@@ -63,6 +64,8 @@ export const ukrytyKlucz = (kolekcja: string, slug: string, u: UkrytePozycje) =>
 export function ukrytyAdresPanelu(href: string | null | undefined, u: UkrytePozycje): boolean {
     if (!href || !u.klucze.size) return false
     const m = /^\/keystatic\/(?:collection\/([\w-]+)\/item\/([\w-]+)|(plany|osoby)\/([\w-]+))/.exec(href)
+    const mat = materialZAdresu(href)
+    if (mat) return ukrytyKlucz('materialy', mat, u)
     return !!m && (m[1] ? ukrytyKlucz(m[1], m[2], u) : ukrytyKlucz(m[3], m[4], u))
 }
 

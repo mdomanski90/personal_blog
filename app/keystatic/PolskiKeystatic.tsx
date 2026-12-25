@@ -24,7 +24,7 @@ function atrybuty(e: Element) {
 }
 /** Przycisk „+” na końcu paska edytora nie ma w Keystatic żadnej nazwy (czytnik ekranu mówił sam „przycisk”). */
 function nazwijPlus() {
-    document.querySelectorAll('.pn-ks button[aria-haspopup=true]:not([aria-label]):not([aria-labelledby])').forEach((b) => { if (!b.textContent?.trim()) b.setAttribute('aria-label', 'Wstaw do tekstu') })
+    document.querySelectorAll('.pn-ks button[aria-haspopup=true]:not([aria-label]):not([aria-labelledby]), .pn-ks-opis button[aria-haspopup=true]:not([aria-label]):not([aria-labelledby])').forEach((b) => { if (!b.textContent?.trim()) b.setAttribute('aria-label', 'Wstaw do tekstu') })
 }
 function galaz(n: Node) {
     if (n.nodeType === Node.TEXT_NODE) { tekst(n as Text); return }

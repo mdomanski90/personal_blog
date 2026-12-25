@@ -7,7 +7,7 @@
 // objaśnienie wybrane na skanie podświetla się w panelu i odwrotnie. Na telefonie tekst pod skanem.
 
 import * as React from 'react'
-import type { ObjasnienieWidoku } from '@/lib/objasnienia-widok'
+import { calaStrona, type ObjasnienieWidoku } from '@/lib/objasnienia-widok'
 import PrzegladarkaDokumentu, { obrazStrony, type StronaPodgladu } from './PrzegladarkaDokumentu'
 import type { DaneRekonstrukcji } from './plan/WarstwaRekonstrukcji'
 import { ListaObjasnien, TekstZrodla, type ObjasnienieNaStronie } from './ObjasnieniaSkanu'
@@ -41,7 +41,7 @@ export default function SkanZTekstem({ strony, objasnienia, tytul, transkrypcja,
 
     const [element, ustawElement] = React.useState<string | null>(null)
     const litery = !!rekonstrukcja?.plan.elementy.some((e) => e.nrLegendy)
-    const naStronie: ObjasnienieNaStronie[] = React.useMemo(() => objasnienia.filter((o) => o.strona === strona).map((o, i) => ({ ...o, nr: znakObjasnienia(i, litery) })), [objasnienia, strona, litery])
+    const naStronie: ObjasnienieNaStronie[] = React.useMemo(() => objasnienia.filter((o) => o.strona === strona && !calaStrona(o)).map((o, i) => ({ ...o, nr: znakObjasnienia(i, litery) })), [objasnienia, strona, litery])
     const typyRek = React.useMemo(() => (rekonstrukcja ? katalog(rekonstrukcja.ustawienia) : null), [rekonstrukcja])
     const legendaRek = React.useMemo(() => (rekonstrukcja && typyRek ? elementyLegendy(rekonstrukcja.plan.elementy.filter((e) => typyRek.has(e.typ))) : []), [rekonstrukcja, typyRek])
     const elRek = rekonstrukcja && element ? rekonstrukcja.plan.elementy.find((e) => e.id === element) : undefined
@@ -51,12 +51,14 @@ export default function SkanZTekstem({ strony, objasnienia, tytul, transkrypcja,
         (transkrypcja || odczytySa) && 'transkrypcja',
         oryginal && 'oryginał',
         (tlumaczenie || tlumaczeniaSa) && 'tłumaczenie',
-        objasnienia.length > 0 && 'objaśnienia',
+        objasnienia.some((o) => !calaStrona(o)) && 'objaśnienia',
         !!rekonstrukcja && 'plan',
     ].filter(Boolean) as Zakladka[]
     const [zakladka, ustawZakladke] = React.useState<Zakladka>(dostepne[0] ?? 'objaśnienia')
 
-    const html = zakladka === 'transkrypcja' ? transkrypcja : zakladka === 'oryginał' ? oryginal : zakladka === 'tłumaczenie' ? tlumaczenie : ''
+    // warsztat 25.12: tekst wpisany dla tej strony ma pierwszeństwo przed dawnym tekstem całego dokumentu z opisu
+    const tekstTejStrony = zakladka === 'transkrypcja' || zakladka === 'tłumaczenie' ? objasnienia.find((o) => o.strona === strona && calaStrona(o) && o.rodzaj === (zakladka === 'transkrypcja' ? 'odczyt' : 'tlumaczenie') && o.tekst.trim()) : undefined
+    const html = tekstTejStrony ? '' : zakladka === 'transkrypcja' ? transkrypcja : zakladka === 'oryginał' ? oryginal : zakladka === 'tłumaczenie' ? tlumaczenie : ''
     // bez tekstu w opisie: odczyty / tłumaczenia z objaśnień tej strony
     const zObjasnien = !html && (zakladka === 'transkrypcja' || zakladka === 'tłumaczenie')
         ? naStronie.filter((o) => o.rodzaj === (zakladka === 'transkrypcja' ? 'odczyt' : 'tlumaczenie'))
@@ -106,6 +108,11 @@ export default function SkanZTekstem({ strony, objasnienia, tytul, transkrypcja,
                             <LegendaNumerowana elementy={legendaRek} typy={typyRek} pokaz={(e) => ustawElement(e.id)} wybrany={element} />
                             {!elRek && !legendaRek.length && <p className="szt-pusto szt-plan-pusto">Kliknij obiekt rekonstrukcji na skanie (warstwa „skan + plan” albo „plan”), żeby zobaczyć jego opis.</p>}
                         </div>
+                    ) : tekstTejStrony ? (
+                        <>
+                            {tekstTejStrony.opracowal && <p className="szt-kto">{zakladka}: {tekstTejStrony.opracowal}</p>}
+                            <div className="szt-odczyty"><p className="whitespace-pre-wrap"><TekstZrodla tekst={tekstTejStrony.tekst} /></p></div>
+                        </>
                     ) : html ? (
                         <>
                             {opracowal && zakladka !== 'oryginał' && <p className="szt-kto">{zakladka}: {opracowal}</p>}
@@ -153,6 +160,10 @@ export default function SkanZTekstem({ strony, objasnienia, tytul, transkrypcja,
                     // eslint-disable-next-line @next/next/no-img-element
                     <img key={s.adres} src={obrazStrony(s.adres, 1200)} alt="" className="szt-druk-skan" />
                 ))}
+                {(['odczyt', 'tlumaczenie'] as const).map((r) => {
+                    const l = objasnienia.filter((o) => o.rodzaj === r && calaStrona(o) && o.tekst.trim())
+                    return l.length > 0 && <div key={r} className="szt-druk-tekst"><h2 className="tytul-sekcji">{r === 'odczyt' ? 'transkrypcja' : 'tłumaczenie'}{l[0].opracowal ? ` (${l[0].opracowal})` : ''}</h2>{l.map((o) => <p key={o.id} className="whitespace-pre-wrap">{strony.length > 1 && <b>strona {o.strona + 1}: </b>}{o.tekst}</p>)}</div>
+                })}
                 {transkrypcja && <div className="szt-druk-tekst"><h2 className="tytul-sekcji">transkrypcja{opracowal ? ` (${opracowal})` : ''}</h2><div className="post-content" dangerouslySetInnerHTML={{ __html: transkrypcja }} /></div>}
                 {oryginal && <div className="szt-druk-tekst"><h2 className="tytul-sekcji">oryginał</h2><div className="post-content" dangerouslySetInnerHTML={{ __html: oryginal }} /></div>}
                 {tlumaczenie && <div className="szt-druk-tekst"><h2 className="tytul-sekcji">tłumaczenie{opracowal ? ` (${opracowal})` : ''}</h2><div className="post-content" dangerouslySetInnerHTML={{ __html: tlumaczenie }} /></div>}

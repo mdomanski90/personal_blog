@@ -2,6 +2,7 @@
 // Tylko odczyt plików strony i drobne zapisy w content/ (stan zgłoszeń, przywracanie z kosza).
 // P7c (KON-08): funkcje odczytu przyjmują `widzi` (konto widzi „tylko ja” – lib/konta/straz.ts widziTylkoJa); bez tego
 // pozycje „tylko ja” (treści, plany, elementy planów, osoby, kosz) nie trafiają do wyniku ani do liczników (zasada 1.6).
+import { adresEdycjiPozycji } from './menu'
 import { wczytajZnacznik } from './kopia'
 import { brakujaceKatalogi } from './katalogi'
 import { LISTY } from './listy-konfig'
@@ -42,7 +43,7 @@ async function zapiszAtomowo(plik: string, dane: string) {
 // ---------- adresy w panelu ----------
 export const KS = {
     wpis: (id: string) => `/keystatic/collection/posts/item/${id}`,
-    kolekcja: (k: string, id?: string) => (id ? `/keystatic/collection/${k}/item/${id}` : `/keystatic/collection/${k}`),
+    kolekcja: (k: string, id?: string) => (id ? adresEdycjiPozycji(k, id) : `/keystatic/collection/${k}`),
     plan: (slug: string, el?: string) => `/keystatic/plany/${slug}${el ? `?el=${encodeURIComponent(el)}` : ''}`,
     osoba: (id: string) => `/keystatic/osoby/${id}`,
 }
@@ -347,9 +348,17 @@ async function pracaZOpisem(u?: UkrytePozycje) {
     const rodzaj = (h: string) => RODZAJ_ADRESU.find(([r]) => r.test(h))?.[1] ?? ETYKIETY[/\/collection\/([\w-]+)\//.exec(h)?.[1] ?? ''] ?? ''
     return {
         ...p,
+        niezapisane: await niezapisaneSzkice(u),
         przypiete: p.przypiete.map((x) => ({ ...x, rodzaj: x.rodzaj ?? rodzaj(x.href) })),
         widoki: await Promise.all(p.widoki.map(async (x) => ({ ...x, liczba: await liczbaWidoku(x.href, u) }))),
     }
+}
+/** Warsztat (25.12): szkice tego konta, które czekają na „zapisz” – przypomnienie na pulpicie, bo czytelnik ich nie widzi. */
+async function niezapisaneSzkice(u?: UkrytePozycje): Promise<{ href: string; nazwa: string; czas: string }[]> {
+    const { mojeSzkice } = await import('./szkice'), { nazwaDlaAdresu } = await import('./praca-nazwy')
+    const L = (await mojeSzkice()).map((s) => ({ href: s.rodzaj === 'osoba' ? KS.osoba(s.id) : `/keystatic/panel/materialy/${s.id}`, czas: s.czas, nowy: s.rodzaj === 'nowy-material' }))
+        .filter((x) => !u || !ukrytyAdresPanelu(x.href, u))
+    return Promise.all(L.slice(0, 20).map(async (x) => ({ href: x.href, czas: x.czas, nazwa: x.nowy ? 'nowy materiał' : await nazwaDlaAdresu(x.href) })))
 }
 /** P7c (KON-08): „wróć do pracy” bez pozycji „tylko ja” (przypięte, ostatnie) – wspólne z trasą panel/praca. */
 export function ukryjWPracy(p: Praca, u: UkrytePozycje): Praca {

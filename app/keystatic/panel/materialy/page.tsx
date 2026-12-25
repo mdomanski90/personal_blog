@@ -16,7 +16,7 @@ export default function MaterialyPanel() {
                     <h1>materiały – strony skanów</h1>
                     <span className="pn-maly">Opis, sygnaturę i transkrypcję wpisujesz w opisie materiału; tu wgrywasz skany stron (kilka naraz) i ustalasz ich kolejność.</span>
                 </div>
-                <a className="pn-btn" href="/keystatic/collection/materialy/create">+ nowy materiał</a>
+                <a className="pn-btn" href="/keystatic/panel/materialy/nowy">+ nowy materiał</a>
             </div>
             {blad && <div className="pn-kom">{blad}</div>}
             <input className="pn-in" placeholder="szukaj materiału…" value={q} onChange={(e) => ustawQ(e.target.value)} style={{ maxWidth: 400 }} />

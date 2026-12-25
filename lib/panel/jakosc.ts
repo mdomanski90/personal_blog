@@ -2,6 +2,7 @@
  * Brak pola jest wskazówką redakcyjną, nie dowodem błędu historycznego.
  * Nigdy nie zapisujemy do plików rekordów Keystatic.
  */
+import { adresEdycjiPozycji } from './menu'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { randomBytes } from 'node:crypto'
@@ -255,7 +256,7 @@ export async function uwagiJakosci(): Promise<UwagaJakosci[]> {
                 const klucze = [id, ...(dawna !== undefined ? [key(kolekcja, r.slug, regula, dawna)] : []),
                     ...(stareId.get(`${kolekcja}:${r.slug}`) ?? []).flatMap((st) => [key(kolekcja, st, regula, pozycja), ...(dawna !== undefined ? [key(kolekcja, st, regula, dawna)] : [])])]
                 wynik.push({ id, kolekcja, rekord: r.slug, tytul, regula, opis, wskazowka,
-                    edytuj: `/keystatic/collection/${kolekcja}/item/${encodeURIComponent(r.slug)}`,
+                    edytuj: adresEdycjiPozycji(kolekcja, encodeURIComponent(r.slug)),
                     ...zDecyzji(znajdzDecyzje(stany, klucze, migracje)) })
             }
             const tt = normalizuj(tytul === r.slug ? '' : tytul)

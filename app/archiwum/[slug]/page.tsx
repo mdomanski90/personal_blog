@@ -1,3 +1,4 @@
+import { calaStrona } from '@/lib/objasnienia-widok'
 import type { Metadata } from 'next'
 import { metaKarty } from '@/lib/og/meta'
 import { odmiana } from '@/lib/tekst'
@@ -90,7 +91,8 @@ export default async function MaterialStrona({ params }: Parametry) {
     // skan obok tekstu: strony skanu z transkrypcją albo tłumaczeniem
     const skan = m.strony.length > 0
     const obj = skan ? await objasnieniaDoWidoku(m.id, poziom) : []
-    const obok = skan && maTeksty
+    // warsztat 25.12: odczyt wpisany osobno dla stron skanu – ten sam widok „skan z tekstem”
+    const obok = skan && (maTeksty || obj.some((o) => calaStrona(o) && o.tekst.trim()))
     // PH1 · jeden widok dokumentu: plan zrekonstruowany z tego materiału jako warstwa skanu i część karty „rekonstrukcja”
     const rek = skan ? await rekonstrukcjaMaterialu(m.id) : null
     const opisRek = rek ? opisPlanu(rek.plan, katalog(rek.ustawienia)) : null

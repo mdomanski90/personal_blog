@@ -61,6 +61,33 @@ export const dopiszStrone = (id: string, strona: StronaMaterialu) => poKolei(id,
  * wczytał (wersja). Starsza lista – `ok: false` i nic się nie zmienia; wcześniej strony spoza niej szły do kosza.
  * Pliki stron usuniętych z listy przenosimy do `_kosz` dopiero po zapisaniu nowej listy.
  */
+/**
+ * Warsztat (25.12): cała lista stron z ekranu materiału – także strony wgrane przed chwilą (pliki czekają w katalogu materiału,
+ * na listę trafiają dopiero tu). Strona usunięta i przywrócona „cofnij” wraca z kosza. Starsza lista – `ok: false` i nic się nie zmienia.
+ */
+export function ustawStrony(id: string, zadane: StronaMaterialu[], wersja: string): Promise<{ ok: boolean; brak?: string[] }> {
+    return poKolei(id, async () => {
+        if (wersjaStron(id) !== wersja) return { ok: false }
+        const kat = katalogStron(id), kosz = path.join(/*turbopackIgnore: true*/ kat, '_kosz')
+        const jest = (p: string) => fs.existsSync(/*turbopackIgnore: true*/ p)
+        const byly = new Set<string>(), nowe: StronaMaterialu[] = [], brak: string[] = []
+        for (const s of zadane) {
+            if (!s || !NAZWA_STRONY.test(s.plik) || byly.has(s.plik)) continue
+            byly.add(s.plik)
+            const plik = path.join(/*turbopackIgnore: true*/ kat, s.plik), wKoszu = path.join(/*turbopackIgnore: true*/ kosz, s.plik)
+            if (!jest(plik) && !jest(wKoszu)) { brak.push(s.plik); continue }
+            nowe.push({ plik: s.plik, ...(s.podpis?.trim() ? { podpis: String(s.podpis).trim().slice(0, 200) } : {}) })
+        }
+        if (brak.length) return { ok: false, brak }
+        for (const s of nowe) if (!jest(path.join(/*turbopackIgnore: true*/ kat, s.plik))) await fs.promises.rename(path.join(/*turbopackIgnore: true*/ kosz, s.plik), path.join(/*turbopackIgnore: true*/ kat, s.plik))
+        const usuniete = stronyMaterialu(id).map((s) => s.plik).filter((p) => !byly.has(p))
+        await zapiszStrony(id, nowe)
+        if (usuniete.length) await fs.promises.mkdir(kosz, { recursive: true })
+        for (const p of usuniete) await fs.promises.rename(path.join(/*turbopackIgnore: true*/ kat, p), path.join(/*turbopackIgnore: true*/ kosz, p)).catch(() => {})
+        return { ok: true }
+    })
+}
+
 export function zmienStrony(id: string, zadane: StronaMaterialu[], wersja: string): Promise<{ ok: boolean }> {
     return poKolei(id, async () => {
         if (wersjaStron(id) !== wersja) return { ok: false }

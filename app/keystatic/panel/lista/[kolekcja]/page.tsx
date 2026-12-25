@@ -2,6 +2,7 @@
 // P5 (PNL-09): lista panelu z filtrami i zmianami zbiorczymi – zamiast listy Keystatic (stawia identyfikator pierwszy i nie ma
 // zaznaczania). Zaznaczanie wierszy, pasek akcji, okno podglądu skutku (ile pozycji się zmieni i co z tego wynika na stronie),
 // „cofnij” po zapisie (operacja z kopią – lib/panel/operacje.ts). Edycja i tworzenie pozycji – dalej w Keystatic.
+import { adresEdycjiPozycji } from '@/lib/panel/menu'
 import * as React from 'react'
 import { useParams } from 'next/navigation'
 import { odmiana, useDane } from '../../wspolne'
@@ -121,7 +122,7 @@ export default function ListaPanelu() {
     }
     const sortuj = (pole: string) => ustawSort((s) => ({ pole, rosnaco: s.pole === pole ? !s.rosnaco : true }))
     const nieczytelnych = d?.wiersze.filter((w) => w.nieczytelny).length ?? 0
-    const ks = (s: string) => `/keystatic/collection/${kolekcja}/item/${encodeURIComponent(s)}`
+    const ks = (s: string) => adresEdycjiPozycji(kolekcja, encodeURIComponent(s))
 
     return (
         <>
@@ -131,7 +132,7 @@ export default function ListaPanelu() {
                     <span className="pn-maly">Zaznacz pozycje, żeby zmienić je razem – przed zapisem zobaczysz skutek, po zapisie możesz cofnąć. Kliknij nazwę, żeby edytować pozycję.</span>
                 </div>
                 <span className="pn-rzad">
-                    <a className="pn-btn pn-btn-gl" href={`/keystatic/collection/${kolekcja}/create`}>+ nowa pozycja</a>
+                    <a className="pn-btn pn-btn-gl" href={kolekcja === 'materialy' ? '/keystatic/panel/materialy/nowy' : `/keystatic/collection/${kolekcja}/create`}>+ nowa pozycja</a>
                 </span>
             </header>
             {blad && <p className="pn-kom pn-bez-marginesu">{blad}</p>}

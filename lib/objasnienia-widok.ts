@@ -80,6 +80,11 @@ export function wKsztalcie(o: { x: number; y: number; w: number; h: number; kszt
 }
 
 
+// ---------- decyzja 25.12: tekst strony = odczyt / tłumaczenie na całej stronie skanu ----------
+/** Odczyt albo tłumaczenie całej strony – pokazywane jako tekst strony, nie jako zaznaczenie na skanie (bez ramki i numeru). */
+export const calaStrona = (o: { x: number; y: number; w: number; h: number; rodzaj: RodzajObjasnienia; ksztalt?: Ksztalt }): boolean =>
+    !o.ksztalt && o.x === 0 && o.y === 0 && o.w === 100 && o.h === 100 && (o.rodzaj === 'odczyt' || o.rodzaj === 'tlumaczenie')
+
 // ---------- decyzja 22.11: odczyt i tłumaczenie tego samego zaznaczenia ----------
 type DoPary = { id: string; strona: string; x: number; y: number; w: number; h: number; rodzaj: RodzajObjasnienia; tekst: string; jezyki?: string[]; powiazania: string[]; opracowal: string; weryfikacja?: string; widocznosc: WidocznoscObjasnienia; utworzono?: string; zmieniono?: string; ksztalt?: Ksztalt }
 const PARA: Partial<Record<RodzajObjasnienia, RodzajObjasnienia>> = { odczyt: 'tlumaczenie', tlumaczenie: 'odczyt' }

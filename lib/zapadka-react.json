@@ -82,12 +82,6 @@
   "app/keystatic/panel/lista/[kolekcja]/page.tsx": {
    "react-hooks/set-state-in-effect": 1
   },
-  "app/keystatic/panel/materialy/[id]/objasnienia/page.tsx": {
-   "react-hooks/refs": 4
-  },
-  "app/keystatic/panel/materialy/[id]/page.tsx": {
-   "react-hooks/set-state-in-effect": 1
-  },
   "app/keystatic/panel/page.tsx": {
    "react-hooks/set-state-in-effect": 1
   },

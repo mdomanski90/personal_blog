@@ -1,5 +1,6 @@
 // P6a: adres edycji w Keystatic ↔ plik treści (dla historii wersji i opisów w koszu).
 // Rozszerzenie wg konfiguracji: format.contentField → .mdoc, format.data 'json' → .json, inaczej .yaml (zachowanie Keystatic).
+import { adresEdycjiPozycji, materialZAdresu } from './menu'
 import path from 'node:path'
 import config from '../../keystatic.config'
 
@@ -12,6 +13,8 @@ const SLUG = /^[a-z0-9][a-z0-9_-]{0,130}$/
 /** Ścieżka pliku (względem content/) dla adresu /keystatic/collection/<k>/item/<slug> albo /keystatic/singleton/<k>; inne – null. */
 export function plikDlaAdresu(adres: string): string | null {
     const sc = adres.split('?')[0].replace(/\/+$/, '')
+    const mat = materialZAdresu(sc)
+    if (mat) return `materialy/${mat}.mdoc`
     let m = /^\/keystatic\/collection\/([\w-]+)\/item\/([^/]+)$/.exec(sc)
     if (m) {
         const k = kolekcje[m[1]], slug = decodeURIComponent(m[2])
@@ -34,7 +37,7 @@ export function opisPliku(relC: string): { nazwa: string; edycja: string | null 
         const kat = k.path.slice('content/'.length, -2) + '/'
         if (relC.startsWith(kat) && !relC.slice(kat.length).includes('/')) {
             const slug = relC.slice(kat.length).replace(/\.(mdoc|yaml|yml|json)$/, '')
-            return { nazwa: `${(k.label ?? klucz).toLocaleLowerCase('pl')} „${slug}”`, edycja: `/keystatic/collection/${klucz}/item/${encodeURIComponent(slug)}` }
+            return { nazwa: `${(k.label ?? klucz).toLocaleLowerCase('pl')} „${slug}”`, edycja: adresEdycjiPozycji(klucz, encodeURIComponent(slug)) }
         }
     }
     for (const [klucz, k] of Object.entries(singletony)) {

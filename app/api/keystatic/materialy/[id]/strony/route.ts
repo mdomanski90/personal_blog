@@ -1,18 +1,15 @@
-import fs from 'node:fs'
 import path from 'node:path'
-import crypto from 'node:crypto'
 import sharp from 'sharp'
 import { brakDostepu } from '@/lib/plany/dane'
 import { poziomPanelu } from '@/lib/konta/straz'
 import { material } from '@/lib/archiwum'
+import { przyjmijPlik } from '@/lib/panel/skany'
 import { zapiszOstatniMaterial } from '@/lib/panel/praca'
 import { ID_MATERIALU, NAZWA_STRONY, adresStrony, katalogStron, dopiszStrone, stronyMaterialu, wersjaStron, zmienStrony, type StronaMaterialu } from '@/lib/strony-materialow'
 
 // Strony materiału w panelu: lista, dodanie pliku (po jednym na żądanie – panel wysyła kilka po kolei),
 // nowa kolejność / podpisy / usunięcie stron.
 export const dynamic = 'force-dynamic'
-
-const MAKS = 60 * 1024 * 1024
 
 async function sprawdz(req: Request, params: Promise<{ id: string }>) {
     const b = brakDostepu(req); if (b) return { b }
@@ -32,7 +29,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const q = new URL(req.url).searchParams
     const podglad = q.get('podglad')
     if (podglad) {
-        if (!NAZWA_STRONY.test(podglad) || !stronyMaterialu(r.id!).some((s) => s.plik === podglad)) return new Response('Nie znaleziono', { status: 404 })
+        // warsztat 25.12: także strona wgrana przed chwilą, jeszcze nie na liście (katalog tego samego materiału)
+        if (!NAZWA_STRONY.test(podglad)) return new Response('Nie znaleziono', { status: 404 })
         try {
             // ?w=2400 – duży podgląd do rysowania objaśnień
             const szer = q.get('w') === '2400' ? 2400 : 480
@@ -49,17 +47,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const id = r.id!
     const f = (await req.formData().catch(() => null))?.get('plik')
     if (!(f instanceof File)) return Response.json({ blad: 'brak pliku' }, { status: 400 })
-    if (f.size > MAKS) return Response.json({ blad: 'Plik większy niż 60 MB.' }, { status: 413 })
-    const wejscie = Buffer.from(await f.arrayBuffer())
-    let meta: Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>
-    try { meta = await sharp(wejscie).metadata() } catch { return Response.json({ blad: `„${f.name}” to nie jest obraz (JPG, PNG, WebP, TIFF).` }, { status: 400 }) }
-    // JPG/PNG/WebP zostają jak są; TIFF i inne – na JPG (przeglądarki nie pokazują TIFF)
-    const roz = meta.format === 'jpeg' ? 'jpg' : meta.format === 'png' ? 'png' : meta.format === 'webp' ? 'webp' : 'jpg'
-    const dane = roz === 'jpg' && meta.format !== 'jpeg' ? await sharp(wejscie).rotate().jpeg({ quality: 92 }).toBuffer() : wejscie
-    const nazwa = `s-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}.${roz}`
-    await fs.promises.mkdir(katalogStron(id), { recursive: true })
-    await fs.promises.writeFile(path.join(/*turbopackIgnore: true*/ katalogStron(id), nazwa), dane)
-    await dopiszStrone(id, { plik: nazwa })
+    // warsztat 25.12: ?szkic=1 – sam plik (skan, nagranie, film, PDF); na kartę trafi dopiero po „zapisz”
+    const szkic = new URL(req.url).searchParams.get('szkic') === '1'
+    const w = await przyjmijPlik(id, f, szkic)
+    if ('blad' in w) return Response.json({ blad: w.blad }, { status: w.status })
+    if (szkic) return Response.json(w)
+    await dopiszStrone(id, { plik: w.nazwa })
     // łatka 21.11: „ostatnio edytowane przez Ciebie” – materiał (strony skanów)
     await zapiszOstatniMaterial(r.m!, 'strony').catch(() => {})
     return Response.json({ strony: lista(id), wersja: wersjaStron(id) })

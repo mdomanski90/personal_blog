@@ -8,7 +8,7 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u
 export const NOWE: Poz[] = [
     { t: '+ nowy wpis', typ: 'polecenie', href: '/keystatic/collection/posts/create' },
     { t: '+ nowe miejsce', typ: 'polecenie', href: '/keystatic/collection/miejsca/create' },
-    { t: '+ nowy materiał do archiwum', typ: 'polecenie', href: '/keystatic/collection/materialy/create' },
+    { t: '+ nowy materiał do archiwum', typ: 'polecenie', href: '/keystatic/panel/materialy/nowy' },
     { t: '+ nowa osoba', typ: 'polecenie', href: '/keystatic/osoby' },
     { t: '+ nowy plan', typ: 'polecenie', href: '/keystatic/plany' },
     { t: 'pobierz kopię zapasową', typ: 'polecenie', href: '/keystatic/panel/system' },

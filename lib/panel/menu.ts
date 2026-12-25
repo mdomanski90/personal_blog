@@ -121,9 +121,16 @@ export const STRONA_PUBLICZNA: Record<string, string> = {
 export function stronaZAdresuKeystatic(sciezka: string): string | null {
     const k = sciezka.match(/^\/keystatic\/collection\/(\w+)\/item\/([^/?#]+)/)
     if (k) return STRONA_PUBLICZNA[k[1]]?.replace('{slug}', k[2]) ?? null
+    const mat = materialZAdresu(sciezka)
+    if (mat) return `/archiwum/${mat}`
     const s = sciezka.match(/^\/keystatic\/singleton\/(\w+)/)
     return s ? STRONA_PUBLICZNA[s[1]] ?? null : null
 }
+
+/** Adres edycji pozycji kolekcji: materiał – warsztat (jeden ekran, 25.12), pozostałe – formularz Keystatic. */
+export const adresEdycjiPozycji = (kolekcja: string, slug: string) => (kolekcja === 'materialy' ? `/keystatic/panel/materialy/${slug}` : `/keystatic/collection/${kolekcja}/item/${slug}`)
+/** Materiał z adresu warsztatu albo null (lista i „nowy” to nie pozycje). */
+export const materialZAdresu = (sciezka: string): string | null => { const m = /^\/keystatic\/panel\/materialy\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/|$|\?)/.exec(sciezka); return m && m[1] !== 'nowy' ? m[1] : null }
 
 /** P7a (D-PA-08): strona publiczna → adres edycji w panelu („edytuj tę stronę” w nagłówku dla zalogowanych). Strony list i działów – null. */
 export function adresEdycji(sciezka: string): string | null {
@@ -138,7 +145,7 @@ export function adresEdycji(sciezka: string): string | null {
     if (wzory.some(([, prefiks]) => prefiks === `${p}/`)) return null // strona listy (np. /archiwum/zbiory), nie pozycja
     for (const [kolekcja, prefiks] of wzory.sort((a, b) => b[1].length - a[1].length)) {
         const slug = p.startsWith(prefiks) ? p.slice(prefiks.length) : ''
-        if (slug && !slug.includes('/')) return `/keystatic/collection/${kolekcja}/item/${slug}`
+        if (slug && !slug.includes('/')) return adresEdycjiPozycji(kolekcja, slug)
     }
     return null
 }
@@ -158,6 +165,8 @@ export function aktywna(href: string, sciezka: string, szukane: string): boolean
     if (h === '/keystatic/plany') return sciezka === h && !new URLSearchParams(szukane).get('rodzaj')
     // łatka spójności 25.12: formularz pozycji (/keystatic/collection/<klucz>/…) należy do listy tej kolekcji
     const lista = /^\/keystatic\/panel\/lista\/(\w+)$/.exec(h)
+    // warsztat 25.12: ekran jednego materiału (i „nowy”) należy do listy materiałów, nie do „stron skanów”
+    if (/^\/keystatic\/panel\/materialy\/./.test(sciezka)) { if (h === '/keystatic/panel/materialy') return false; if (lista?.[1] === 'materialy') return true }
     if (lista) { const f = `/keystatic/collection/${lista[1]}`; if (sciezka === f || sciezka.startsWith(f + '/')) return true }
     return sciezka === h || sciezka.startsWith(h + '/')
 }

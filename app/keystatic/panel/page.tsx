@@ -18,7 +18,7 @@ type Pulpit = {
     praca: Praca
 }
 type PozPracy = { href: string; nazwa: string; czas?: string; miejsce?: string; strona?: string; zmiany?: string[]; grob?: string; rodzaj?: string; szkic?: boolean; liczba?: number | null }
-type Praca = { ostatnie: PozPracy[]; przypiete: PozPracy[]; widoki: PozPracy[] }
+type Praca = { niezapisane?: { href: string; nazwa: string; czas: string }[]; ostatnie: PozPracy[]; przypiete: PozPracy[]; widoki: PozPracy[] }
 
 /** Ile pozycji „ostatnio edytowane” widać od razu – dłuższa lista spychała resztę pulpitu (zgłoszenie 25.12). */
 const OSTATNIE_NA_POCZATEK = 6
@@ -41,6 +41,8 @@ function WrocDoPracy({ praca, odswiez }: { praca: Praca; odswiez: () => void }) 
         <>
                 <section className="pn-karta pn-praca" aria-labelledby="praca-ostatnie">
                     <div className="pn-naglowek"><h2 id="praca-ostatnie" className="pn-tytul-karty">wróć do pracy</h2><span className="pn-maly">ostatnio edytowane przez Ciebie, wszystkie urządzenia</span></div>
+                    {!!praca.niezapisane?.length && <div className="pn-ostrz"><div className="pn-kol"><span><b>Niezapisane zmiany.</b> Czekają w szkicu, czytelnik ich nie widzi:</span>
+                        <ul className="pn-uzyty-lista">{praca.niezapisane.map((x) => <li key={x.href}><a href={x.href}>{x.nazwa}</a><span className="pn-maly">{kiedy(x.czas)}</span></li>)}</ul></div></div>}
                     {praca.ostatnie.length ? <div className="pn-wiersze">{(cale ? praca.ostatnie : praca.ostatnie.slice(0, OSTATNIE_NA_POCZATEK)).map((x) => (
                         <div key={x.href} className="pn-wiersz pn-praca-wiersz">
                             <span className="pn-kol pn-rosnie pn-bez-luki">
@@ -103,7 +105,7 @@ export default function Pulpit() {
                             <a className="pn-btn pn-btn-gl" href="/keystatic/panel/do-opracowania">do opracowania →</a>
                             <a className="pn-btn" href="/keystatic/collection/posts/create">+ wpis</a>
                             <a className="pn-btn" href="/keystatic/collection/miejsca/create">+ miejsce</a>
-                            <a className="pn-btn" href="/keystatic/collection/materialy/create">+ materiał do archiwum</a>
+                            <a className="pn-btn" href="/keystatic/panel/materialy/nowy">+ materiał do archiwum</a>
                             <a className="pn-btn" href="/keystatic/osoby">+ osoba</a>
                             <a className="pn-btn" href="/keystatic/plany">+ plan</a>
                             {ostatniPlan && <a className="pn-btn pn-btn-gl" href={`/keystatic/plany/${ostatniPlan.slug}`}>edytor: {ostatniPlan.tytul}</a>}

@@ -9,7 +9,7 @@
 
 import * as React from 'react'
 import type OpenSeadragon from 'openseadragon'
-import type { ObjasnienieWidoku } from '@/lib/objasnienia-widok'
+import { calaStrona, type ObjasnienieWidoku } from '@/lib/objasnienia-widok'
 import ObjasnieniaSkanu, { ListaObjasnien, TekstZrodla, type ApiWarstwy, type ObjasnienieNaStronie, type TrybObjasnien } from './ObjasnieniaSkanu'
 import { obrazStrony } from '@/lib/pliki'
 import WarstwaRekonstrukcji, { type DaneRekonstrukcji, type TrybWarstw } from './plan/WarstwaRekonstrukcji'
@@ -265,15 +265,17 @@ export default function PrzegladarkaDokumentu({ strony, objasnienia = [], tytul,
     const podpis = strony[strona]?.podpis
     // PH4: litery dla objaśnień, gdy plan rekonstrukcji ma numerowaną legendę (rekomendacja przyjęta 17.11)
     const litery = !!rekonstrukcja?.plan.elementy.some((e) => e.nrLegendy)
-    const naStronie: ObjasnienieNaStronie[] = React.useMemo(() => objasnienia.filter((o) => o.strona === strona).map((o, i) => ({ ...o, nr: znakObjasnienia(i, litery) })), [objasnienia, strona, litery])
-    const sa = objasnienia.length > 0
+    const naStronie: ObjasnienieNaStronie[] = React.useMemo(() => objasnienia.filter((o) => o.strona === strona && !calaStrona(o)).map((o, i) => ({ ...o, nr: znakObjasnienia(i, litery) })), [objasnienia, strona, litery])
+    const sa = objasnienia.some((o) => !calaStrona(o))
+    // warsztat 25.12: tekst całej strony (odczyt, tłumaczenie) – przed odczytami pojedynczych fragmentów, bez numeru
+    const tekstStrony = objasnienia.filter((o) => o.strona === strona && calaStrona(o) && o.tekst.trim()).map((o) => ({ ...o, nr: '' }))
     // tryb: wybrany przez czytelnika albo automatycznie – margines, gdy mało notek i jest miejsce obok skanu
     // na wąskim ekranie nie ma miejsca na notki na marginesie – zawsze numery na skanie i lista pod nim
     const trybW: TrybObjasnien = szerokosc > 0 && szerokosc < 640 && wybranyTryb === 'margines' ? 'numery' : wybranyTryb ?? (naStronie.length <= MAKS_NA_MARGINESIE && szerokosc >= (pelny ? 900 : 640) ? 'margines' : 'numery')
     // PH4: materiał z rekonstrukcją – objaśnienia jako numery (litery) na skanie, lista w panelu / zakładce „objaśnienia” – bez notek na marginesie
     const tryb: TrybObjasnien = rekonstrukcja && !pelny && trybW === 'margines' ? 'numery' : trybW
     const efTryb: TrybObjasnien = naStronie.length ? tryb : 'ukryj'
-    const doTranskrypcji = naStronie.filter((o) => o.rodzaj === 'odczyt' || o.rodzaj === 'tlumaczenie')
+    const doTranskrypcji: ObjasnienieNaStronie[] = tekstStrony.length ? tekstStrony : naStronie.filter((o) => o.rodzaj === 'odczyt' || o.rodzaj === 'tlumaczenie')
     const transkrypcja = transkrypcjaW ?? pelny
     // P7E-2: panel boczny na pełnym ekranie – tekst z karty materiału albo odczyty z objaśnień
     const maTekst = !!panelTekstu || doTranskrypcji.length > 0
@@ -424,7 +426,7 @@ export default function PrzegladarkaDokumentu({ strony, objasnienia = [], tytul,
                     {panelTekstu ?? (
                         <div className="dok-transkrypcja dok-transkrypcja-bok">
                             {doTranskrypcji.map((o) => (
-                                <p key={o.id} className={`dok-obj-${o.rodzaj}`}><span className="dok-obj-nr">{o.nr}</span> {o.rodzaj === 'tlumaczenie' && <span className="dok-transkrypcja-rodzaj">tłumaczenie: </span>}<TekstZrodla tekst={o.tekst} /></p>
+                                <p key={o.id} className={`dok-obj-${o.rodzaj}`}>{o.nr !== '' && <span className="dok-obj-nr">{o.nr}</span>} {o.rodzaj === 'tlumaczenie' && <span className="dok-transkrypcja-rodzaj">tłumaczenie: </span>}<TekstZrodla tekst={o.tekst} /></p>
                             ))}
                         </div>
                     )}
@@ -528,7 +530,7 @@ export default function PrzegladarkaDokumentu({ strony, objasnienia = [], tytul,
                     {panelTekstu ?? (
                         <div className="dok-transkrypcja dok-transkrypcja-bok">
                             {doTranskrypcji.map((o) => (
-                                <p key={o.id} className={`dok-obj-${o.rodzaj}`}><span className="dok-obj-nr">{o.nr}</span> {o.rodzaj === 'tlumaczenie' && <span className="dok-transkrypcja-rodzaj">tłumaczenie: </span>}<TekstZrodla tekst={o.tekst} /></p>
+                                <p key={o.id} className={`dok-obj-${o.rodzaj}`}>{o.nr !== '' && <span className="dok-obj-nr">{o.nr}</span>} {o.rodzaj === 'tlumaczenie' && <span className="dok-transkrypcja-rodzaj">tłumaczenie: </span>}<TekstZrodla tekst={o.tekst} /></p>
                             ))}
                         </div>
                     )}
@@ -551,7 +553,7 @@ export default function PrzegladarkaDokumentu({ strony, objasnienia = [], tytul,
             {transkrypcja && !karta && !pelny && doTranskrypcji.length > 0 && (
                 <div className="dok-transkrypcja" aria-label="transkrypcja tej strony">
                     {doTranskrypcji.map((o) => (
-                        <p key={o.id} className={`dok-obj-${o.rodzaj}`}><span className="dok-obj-nr">{o.nr}</span> {o.rodzaj === 'tlumaczenie' && <span className="dok-transkrypcja-rodzaj">tłumaczenie: </span>}<TekstZrodla tekst={o.tekst} /></p>
+                        <p key={o.id} className={`dok-obj-${o.rodzaj}`}>{o.nr !== '' && <span className="dok-obj-nr">{o.nr}</span>} {o.rodzaj === 'tlumaczenie' && <span className="dok-transkrypcja-rodzaj">tłumaczenie: </span>}<TekstZrodla tekst={o.tekst} /></p>
                     ))}
                 </div>
             )}

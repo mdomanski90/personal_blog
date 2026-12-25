@@ -5,7 +5,7 @@ import * as React from 'react'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { type LucideIcon, Archive, BookMarked, ChevronDown, ChevronRight, Ellipsis, ExternalLink, FileText, House, Inbox, Languages, Library, ListTodo, Map as IkonaMapy, Menu, Moon, PanelsTopLeft, Pin, PinOff, Search, ShieldCheck, SlidersHorizontal, Sun, Users, Wrench } from 'lucide-react'
-import { aktywna, listaZAdresuKeystatic, menuWgUstawien, rodzajWidoku, stronaZAdresuKeystatic, type Ikona, type UstawieniaMenu } from '@/lib/panel/menu'
+import { aktywna, listaZAdresuKeystatic, materialZAdresu, menuWgUstawien, rodzajWidoku, stronaZAdresuKeystatic, type Ikona, type UstawieniaMenu } from '@/lib/panel/menu'
 import type { RodzajPlanu } from '@/lib/plany/metadane'
 import PaletaPolecen from './PaletaPolecen'
 import SzufladaHistorii from './SzufladaHistorii'
@@ -125,7 +125,7 @@ function Przypnij({ sciezka }: { sciezka: string }) {
         fetch('/api/keystatic/panel/praca', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null))
             .then((p: { przypiete?: { href: string }[] } | null) => ustawPrzypiete(new Set((p?.przypiete ?? []).map((x) => x.href)))).catch(() => {})
     }, [sciezka])
-    if (!przypiete || !/^\/keystatic\/(collection\/[\w-]+\/item\/[^/]+|singleton\/[\w-]+|osoby\/[\w-]+|plany\/(?!typy$)[\w-]+)$/.test(sciezka)) return null // tylko pozycje: wpis, ustawienie, osoba, plan
+    if (!przypiete || !/^\/keystatic\/(collection\/[\w-]+\/item\/[^/]+|singleton\/[\w-]+|osoby\/[\w-]+|panel\/materialy\/(?!nowy$)[\w-]+|plany\/(?!typy$)[\w-]+)$/.test(sciezka)) return null // tylko pozycje: wpis, ustawienie, osoba, materiał, plan
     const jest = przypiete.has(sciezka)
     const przelacz = async () => {
         const r = await fetch('/api/keystatic/panel/praca', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ akcja: jest ? 'usun' : 'dodaj', lista: 'przypiete', href: sciezka }) }).catch(() => null)
@@ -203,7 +203,7 @@ function RamaPelna({ ustawienia, liczbyPlanow, liczbyKolekcji = {}, konto = null
     const zglPozycji = zgl.filter((z) => z.doPoprawy && z.doPoprawy.split('?')[0] === sciezka && (z.stan === 'nowe' || z.stan === 'odlozone')).length
     const naStronie = rodzaj === 'keystatic' ? stronaZAdresuKeystatic(sciezka) : null
     // P6a (PNL-10): historia wersji – przy edycji wpisu kolekcji albo ustawienia Keystatic
-    const maHistorie = rodzaj === 'keystatic' && /^\/keystatic\/(collection\/[\w-]+\/item\/[^/]+|singleton\/[\w-]+)$/.test(sciezka)
+    const maHistorie = !!materialZAdresu(sciezka) || (rodzaj === 'keystatic' && /^\/keystatic\/(collection\/[\w-]+\/item\/[^/]+|singleton\/[\w-]+)$/.test(sciezka))
 
     // zwijanie menu (komputer) – fokus na przycisk, który się pojawił
     const zwin = (b: boolean) => { fokusPoZmianie.current = b ? 'rozwin' : 'zwin'; ustawSchowany(b); zapisz(KLUCZ_SCHOWANY, b ? '1' : '0') }

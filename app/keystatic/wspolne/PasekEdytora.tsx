@@ -19,10 +19,10 @@ type Edycja = {
     porownanie: boolean; ustawPorownanie: (b: boolean) => void
 }
 
-function Stan({ e }: { e: Edycja }) {
+function Stan({ e, pusty }: { e: Edycja; pusty?: string }) {
     const [klasa, glowne, reszta] = ({
         wczytuje: ['', 'wczytuję…', ''], blad: ['pn-kropka-blad', 'nie wczytano', ''],
-        zapisane: ['pn-kropka-ok', '', e.zapisano ? `zapisane ${godzina(e.zapisano)}` : 'zapisane'],
+        zapisane: [pusty && !e.zapisano ? '' : 'pn-kropka-ok', '', e.zapisano ? `zapisane ${godzina(e.zapisano)}` : pusty ?? 'zapisane'],
         zmiany: ['pn-kropka-ostrz', 'niezapisane zmiany', e.szkic ? `szkic ${godzina(e.szkic)}` : ''],
         zapisuje: ['pn-kropka-ostrz', 'zapisuję…', ''],
         offline: ['pn-kropka-blad', 'brak połączenia', 'zmiany czekają w tym oknie'],
@@ -51,8 +51,10 @@ function Wiecej({ children }: { children: React.ReactNode }) {
     )
 }
 
-export default function PasekEdytora({ e, tytul, podtytul, wstecz, zapiszTekst = 'zapisz', wiecej, etykieta, wartosc }: {
+export default function PasekEdytora({ e, tytul, podtytul, wstecz, zapiszTekst = 'zapisz', pusty, wiecej, etykieta, wartosc }: {
     e: Edycja; tytul: string; podtytul: React.ReactNode; wstecz: { href: string; nazwa: string }; zapiszTekst?: string
+    /** nowa pozycja: co napisać zamiast „zapisane”, dopóki nic nie wpisano */
+    pusty?: string
     /** odnośniki i przyciski w menu „więcej” */
     wiecej?: React.ReactNode
     /** nazwa pola i czytelna wartość w oknie „porównaj” */
@@ -70,8 +72,8 @@ export default function PasekEdytora({ e, tytul, podtytul, wstecz, zapiszTekst =
                     <button type="button" className="pn-btn" aria-label="cofnij" title="cofnij (Ctrl+Z)" disabled={!e.cofnij} onClick={e.cofnijZmiane}><Undo2 aria-hidden /></button>
                     <button type="button" className="pn-btn" aria-label="ponów" title="ponów (Ctrl+Shift+Z)" disabled={!e.ponow} onClick={e.ponowZmiane}><Redo2 aria-hidden /></button>
                 </span>
-                <Stan e={e} />
-                <button type="button" className="pn-btn pn-btn-gl" disabled={!czynny} title={konflikt ? undefined : 'zapisz (Ctrl+S)'} onClick={() => void e.zapisz()}>{konflikt ? 'porównaj' : e.stan === 'zapisane' ? 'zapisane' : zapiszTekst}</button>
+                <Stan e={e} pusty={pusty} />
+                <button type="button" className="pn-btn pn-btn-gl" disabled={!czynny} title={konflikt ? undefined : 'zapisz (Ctrl+S)'} onClick={() => void e.zapisz()}>{konflikt ? 'porównaj' : e.stan === 'zapisane' && !pusty ? 'zapisane' : zapiszTekst}</button>
                 <Wiecej>{wiecej}{!konflikt && czynny && <button type="button" onClick={() => { if (confirm('Porzucić niezapisane zmiany i wrócić do tego, co widzi czytelnik? Możesz to jeszcze cofnąć strzałką „cofnij”.')) void e.porzuc() }}>porzuć niezapisane zmiany</button>}</Wiecej>
             </header>
             {e.blad && e.stan !== 'blad' && <div className="pn-pasek-kom" role="alert">Nie zapisano: {e.blad} Zmiany zostają w szkicu.</div>}
