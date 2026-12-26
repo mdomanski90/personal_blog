@@ -164,6 +164,9 @@ export function rodzinaMalzonka(d: Drzewko, ja: string, znani: ReadonlyMap<strin
     return wyn
 }
 
+/** Kim jest `id` dla osoby `ja`: „brat dziadka”, „żona stryja”, „matka żony”; null – ta sama osoba, brak pokrewieństwa albo brak w drzewie. */
+export const opisPokrewienstwa = (d: Drzewko, ja: string, id: string): string | null => (ja === id ? null : miejscaWKregach(d, ja).get(id)?.opis ?? null)
+
 /** Miejsce w kręgach i opis wszystkich bliskich osoby `ja`. */
 export function miejscaWKregach(d: Drzewko, ja: string): Map<string, MiejsceZOpisem> {
     const p = pokrewienstwa(d, ja)

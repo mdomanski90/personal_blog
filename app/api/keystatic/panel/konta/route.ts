@@ -9,6 +9,8 @@ import { BladPocketId, kodJednorazowy, urzadzenia, usunOsobe, usunUrzadzenie, za
 import { kodQr } from '@/lib/konta/qr'
 import { konfiguracjaKont, ktoTeraz } from '@/lib/konta/straz'
 import { DNI_ZAPROSZENIA, skrotKodu } from '@/lib/konta/zaproszenia'
+import { osobyKalendarza } from '@/lib/kalendarz/panel'
+import { stanOsob } from '@/lib/osoby/dane'
 import { listaOperacji, NAZWY_OPERACJI } from '@/lib/panel/operacje'
 
 // P7a (KON-01): konta i dostęp – tylko administrator (lib/konta/model.ts uprawnieniaTrasy: „konta, kopie, ustawienia”).
@@ -73,7 +75,10 @@ export async function GET(req: Request) {
         zRol: [...uprawnieniaZRol(konto, roleDef)], role: roleDef, uprawnienia: UPRAWNIENIA, kregi: Object.entries(kregi).map(([kid, nazwa]) => ({ id: kid, nazwa })),
         // P7b (TER-01): plany do wyboru – „wybrane plany” konta terenowego
         plany: (await listaPlanow()).map((p) => ({ slug: p.slug, tytul: p.tytul })),
-        urzadzenia: urz, uwagaUrzadzen: uwaga, dzialania: await dzialania(id) })
+        urzadzenia: urz, uwagaUrzadzen: uwaga,
+        // 26.12: „osoba w drzewie” – wybór w panelu (nazwy, lata), bez pozostałych danych
+        osoby: (await osobyKalendarza()).map((o) => ({ id: o.id, nazwa: o.nazwa, wDrzewie: o.wDrzewie, dopisek: [o.lata, o.miejsce].filter(Boolean).join(' · ') })),
+        dzialania: await dzialania(id) })
 }
 
 function linkZaproszenia(strona: string, kod: string, dni: number) {
@@ -123,7 +128,11 @@ export async function POST(req: Request) {
             case 'zapisz': {
                 const r = role(d.role), imie = tekst(d.imie, 80), email = tekst(d.email, 120)
                 if (email && !EMAIL.test(email)) return blad('Adres e-mail wygląda na niepełny – popraw go albo zostaw puste.')
+                const osoba = tekst(d.osoba, 200)
+                if (osoba && !(await stanOsob()).drzewo.osoby.has(osoba)) return blad('Tej osoby nie ma już w drzewie – wybierz ją ponownie.')
                 zmien((x) => {
+                    if ('osoba' in d) { if (osoba) x.osoba = osoba; else delete x.osoba }
+                    if (typeof d.bezKonca === 'boolean') { if (d.bezKonca) x.bezKonca = true; else delete x.bezKonca }
                     if (Array.isArray(d.role)) x.role = r
                     if (Array.isArray(d.dodane)) x.dodane = upr(d.dodane).filter((u) => u !== 'administracja')
                     if (Array.isArray(d.odebrane)) x.odebrane = upr(d.odebrane)

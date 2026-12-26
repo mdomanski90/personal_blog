@@ -4,8 +4,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { ADRES_STRONY } from '../strona'
 import { wczytajKonta } from './dane'
-import { definicjeRol, maRoleAdministratora, mozeTylkoJa, nazwaRoli, nazwaUprawnienia, opisRoliZDzialami, roleCodzienne, uprawnieniaKonta, uprawnieniaTrasy, type Konto, type Rola, type Uprawnienie } from './model'
-import { CIASTECZKO_KONTA, odczytajSesje, sesjaUniewazniona, zNaglowka, type Sesja } from './sesja'
+import { czasSesji, definicjeRol, maRoleAdministratora, mozeTylkoJa, nazwaRoli, nazwaUprawnienia, opisRoliZDzialami, roleCodzienne, uprawnieniaKonta, uprawnieniaTrasy, type Konto, type Rola, type Uprawnienie } from './model'
+import { CIASTECZKO_UI } from '../sesja'
+import { CIASTECZKO_KONTA, ciasteczkoSesji, naglowekCiasteczka, odczytajSesje, sesjaUniewazniona, zNaglowka, type Sesja } from './sesja'
 
 export interface KonfiguracjaKont {
     /** adres publiczny usługi logowania (dla przeglądarek, wystawca tokenów) */
@@ -46,14 +47,22 @@ export interface Zalogowany {
 export function zalogowanyZNaglowka(cookie: string | null | undefined, teraz = Date.now()): Zalogowany | null {
     const k = konfiguracjaKont()
     if (!k) return null
-    const sesja = odczytajSesje(k.sekret, zNaglowka(cookie, CIASTECZKO_KONTA), teraz)
+    // wiek sesji ocenia dopiero konto (niżej) – podpis i czas wydania sprawdzone tutaj
+    const sesja = odczytajSesje(k.sekret, zNaglowka(cookie, CIASTECZKO_KONTA), teraz, Infinity)
     if (!sesja) return null
     const plik = wczytajKonta()
     const konto = plik.konta.find((x) => x.id === sesja.id)
     if (!konto || konto.stan !== 'aktywny' || sesjaUniewazniona(sesja, konto.sesjeOd)) return null
     const role = definicjeRol(plik)
+    if (Math.floor(teraz / 1000) - sesja.wydano > czasSesji(konto, role).sekund) return null
     const administrator = !!sesja.adminDo && maRoleAdministratora(konto)
     return { konto, sesja, role, administrator, uprawnienia: uprawnieniaKonta(konto, role, administrator) }
+}
+/** Ciasteczka przedłużonej sesji konta, które tylko czyta (najwyżej raz na dobę); pozostałe konta – nic. */
+export function przedluzenieSesji(z: Zalogowany, teraz = Date.now()): string[] {
+    const k = konfiguracjaKont(), c = czasSesji(z.konto, z.role), t = Math.floor(teraz / 1000)
+    if (!k || !c.przedluza || t - z.sesja.wydano < 24 * 3600) return []
+    return [naglowekCiasteczka(CIASTECZKO_KONTA, ciasteczkoSesji(k.sekret, { id: z.konto.id, wydano: t }), c.sekund), naglowekCiasteczka(CIASTECZKO_UI, '1', c.sekund, { httpOnly: false })]
 }
 export const zalogowany = (req: Request) => zalogowanyZNaglowka(req.headers.get('cookie'))
 

@@ -6,7 +6,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 export const CIASTECZKO_KONTA = 'odp_konto'
 /** Na czas przejścia do usługi logowania i z powrotem (state, nonce, PKCE, adres powrotu). */
 export const CIASTECZKO_LOGOWANIA = 'odp_konto_logowanie'
-/** Sesja na urządzeniu: 30 dni (decyzja właściciela 19.11.2026 16:55). */
+/** Sesja na urządzeniu: 30 dni (decyzja właściciela 19.11.2026 16:55). Konta, które tylko czytają, mają dłuższą – model.ts, czasSesji. */
 export const SESJA_S = 30 * 24 * 3600
 /** Praca jako administrator: najwyżej 30 minut od ponownego użycia klucza (decyzja 19.11.2026 09:04). */
 export const ADMINISTRATOR_S = 30 * 60
@@ -38,12 +38,12 @@ export function ciasteczkoSesji(sekret: string, s: Sesja): string {
     return podpisz(sekret, 'sesja', { i: s.id, w: s.wydano, ...(s.adminDo ? { a: s.adminDo } : {}) })
 }
 
-/** Sesja z ciasteczka: dobry podpis, nie starsza niż 30 dni, nie z przyszłości. Praca jako administrator wygasa sama. */
-export function odczytajSesje(sekret: string, wartosc: string | undefined | null, teraz = Date.now()): Sesja | null {
+/** Sesja z ciasteczka: dobry podpis, nie starsza niż `waznoscS` (30 dni), nie z przyszłości. Praca jako administrator wygasa sama. */
+export function odczytajSesje(sekret: string, wartosc: string | undefined | null, teraz = Date.now(), waznoscS = SESJA_S): Sesja | null {
     const d = odczytajPodpisane<{ i?: unknown; w?: unknown; a?: unknown }>(sekret, 'sesja', wartosc)
     if (!d || typeof d.i !== 'string' || !d.i || typeof d.w !== 'number') return null
     const t = Math.floor(teraz / 1000)
-    if (d.w > t + 60 || t - d.w > SESJA_S) return null
+    if (d.w > t + 60 || t - d.w > waznoscS) return null
     const adminDo = typeof d.a === 'number' && d.a > t && d.a - t <= ADMINISTRATOR_S ? d.a : undefined
     return { id: d.i, wydano: d.w, ...(adminDo ? { adminDo } : {}) }
 }

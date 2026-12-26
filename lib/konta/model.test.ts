@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { MENU } from '../panel/menu'
+import { czasSesji, tylkoCzyta } from './model'
 import {
     UPRAWNIENIA, definicjeRol, dzialSciezki, liczbaAdministratorow, mozeTylkoJa, ocenZapis, odczytajPlik, odmowaZmianyKont, opisMozesz, opisRoliZDzialami, opisZakresu,
     pozycjaMenuDlaKonta, uprawnieniaKonta, uprawnieniaTrasy, uprawnienieStrony, wZakresie, PUSTY_PLIK, celStronyPanelu, maTeren, planWTerenie, type Konto, type PlikKont,
@@ -234,4 +235,17 @@ test('P7b: konto terenowe – tylko „w terenie”, wybrane plany, kolumna „z
     // plik kont: lista planów przechodzi przez odczyt, śmieci odpadają
     const p = odczytajPlik({ konta: [{ ...teren, zakres: { plany: ['cmentarz-testowo', 5, ''] } }] })
     assert.deepEqual(p.konta[0].zakres, { kregi: [], miejsca: [], plany: ['cmentarz-testowo'] })
+})
+
+test('czas sesji: kto tylko czyta – 180 dni, domowe urządzenie – 400, oba przedłużane; panel, teren i administrator – zawsze 30 dni', () => {
+    const c = (z: Partial<Konto>) => { const x = czasSesji(konto(z), ROLE); return [x.sekund / 86400, x.przedluza] }
+    assert.deepEqual(c({ role: ['bliski'] }), [180, true])
+    assert.deepEqual(c({ role: ['bliski'], bezKonca: true }), [400, true])
+    for (const z of [{ role: ['redaktor'] }, { role: ['podglad'] }, { role: ['teren'] }, { role: ['administrator'] }, { role: ['bliski', 'administrator'] }, { role: ['bliski'], dodane: ['panel'] }, { role: ['bliski'], dodane: ['teren'] }] as Partial<Konto>[])
+        assert.deepEqual(c({ ...z, bezKonca: true }), [30, false], JSON.stringify(z))
+    assert.ok(!tylkoCzyta(konto({ role: ['bliski'], odebrane: ['bliscy'] }), ROLE))
+})
+test('osoba w drzewie i „nie wylogowuj” przechodzą przez plik kont; śmieci pomijane', () => {
+    const [a, b] = odczytajPlik({ konta: [{ id: 'a', imie: 'A', role: ['bliski'], osoba: ' jan-testowy-1900 ', bezKonca: true }, { id: 'b', imie: 'B', role: ['bliski'], osoba: 5, bezKonca: 'tak' }] }).konta
+    assert.deepEqual([a.osoba, a.bezKonca, b.osoba, b.bezKonca], ['jan-testowy-1900', true, undefined, undefined])
 })

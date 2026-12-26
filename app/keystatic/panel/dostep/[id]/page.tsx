@@ -4,10 +4,11 @@ import * as React from 'react'
 import { useParams } from 'next/navigation'
 import { kiedy, useDane } from '../../wspolne'
 import { Okno } from '../../okno'
+import { Powiazane, type Cel } from '../../materialy/warsztat/Zakladki'
 import { OknoLinku, WyborZakresu, dzien, nazwaUprawnienia, wyslij, type Krag, type Rola, type Uprawnienie, type Zakres, type Zaproszenie } from '../wspolne'
 
-type Konto = { id: string; imie: string; email?: string; role: string[]; dodane: string[]; odebrane: string[]; zakres: Zakres; stan: 'zaproszony' | 'aktywny' | 'zablokowany'; utworzono: string; ostatnio?: string; zaproszenieDo: string | null; ty: boolean }
-type Dane = { wersja: number; konto: Konto; zRol: string[]; role: Rola[]; uprawnienia: Uprawnienie[]; kregi: Krag[]; plany: { slug: string; tytul: string }[]; urzadzenia: { id: string; nazwa: string; od: string }[] | null; uwagaUrzadzen: string | null; dzialania: { opis: string; czas: string }[] }
+type Konto = { id: string; imie: string; email?: string; role: string[]; dodane: string[]; odebrane: string[]; zakres: Zakres; stan: 'zaproszony' | 'aktywny' | 'zablokowany'; utworzono: string; ostatnio?: string; zaproszenieDo: string | null; ty: boolean; osoba?: string; bezKonca?: boolean }
+type Dane = { wersja: number; konto: Konto; zRol: string[]; role: Rola[]; uprawnienia: Uprawnienie[]; kregi: Krag[]; plany: { slug: string; tytul: string }[]; urzadzenia: { id: string; nazwa: string; od: string }[] | null; uwagaUrzadzen: string | null; osoby: { id: string; nazwa: string; wDrzewie: string; dopisek: string }[]; dzialania: { opis: string; czas: string }[] }
 const STAN = { aktywny: 'aktywne', zaproszony: 'zaproszony', zablokowany: 'zablokowane' } as const
 
 export default function KartaKonta() {
@@ -16,6 +17,9 @@ export default function KartaKonta() {
     const [role, ustawRole] = React.useState<string[]>([])
     const [ma, ustawMa] = React.useState<Set<string>>(new Set())
     const [zakres, ustawZakres] = React.useState<Zakres>({ kregi: [], miejsca: [] })
+    const [osoba, ustawOsoba] = React.useState<string | null>(null)
+    const [bezKonca, ustawBezKonca] = React.useState(false)
+    const cele = React.useMemo(() => (dane?.osoby ?? []).map((o): Cel => ({ id: o.id, nazwa: o.nazwa, rodzaj: 'osoba', dopisek: o.dopisek, szukaj: o.wDrzewie })), [dane])
     const [kom, ustawKom] = React.useState<{ tekst: string; blad?: boolean } | null>(null)
     const [link, ustawLink] = React.useState<Zaproszenie | null>(null)
     const [usun, ustawUsun] = React.useState(false)
@@ -26,7 +30,7 @@ export default function KartaKonta() {
         if (!dane) return
         ustawRole(dane.konto.role); ustawZakres(dane.konto.zakres)
         const s = new Set(dane.zRol); for (const u of dane.konto.dodane) s.add(u); for (const u of dane.konto.odebrane) s.delete(u)
-        ustawMa(s)
+        ustawMa(s); ustawOsoba(dane.konto.osoba ?? null); ustawBezKonca(!!dane.konto.bezKonca)
     }, [dane])
     if (blad) return <p className="pn-ostrz pn-bez-marginesu" role="alert"><span>{blad}</span></p>
     if (!dane || !k) return <span className="pn-szary">wczytuję…</span>
@@ -36,7 +40,9 @@ export default function KartaKonta() {
         ustawKom(b ? { tekst: b, blad: true } : { tekst: ok }); if (!b) odswiez()
         return !b
     }
-    const zapisz = () => akcja({ akcja: 'zapisz', role, dodane: wiersze.filter((u) => ma.has(u.klucz) && !zRoli.has(u.klucz)).map((u) => u.klucz), odebrane: wiersze.filter((u) => !ma.has(u.klucz) && zRoli.has(u.klucz)).map((u) => u.klucz), zakres }, 'Zapisano. Zmiana działa od następnego kliknięcia tej osoby.')
+    // dłuższe logowanie tylko dla konta, które wyłącznie czyta (ta sama reguła: lib/konta/model.ts tylkoCzyta)
+    const tylkoCzyta = !role.includes('administrator') && ma.size === 1 && ma.has('bliscy')
+    const zapisz = () => akcja({ akcja: 'zapisz', osoba, bezKonca: bezKonca && tylkoCzyta, role, dodane: wiersze.filter((u) => ma.has(u.klucz) && !zRoli.has(u.klucz)).map((u) => u.klucz), odebrane: wiersze.filter((u) => !ma.has(u.klucz) && zRoli.has(u.klucz)).map((u) => u.klucz), zakres }, 'Zapisano. Zmiana działa od następnego kliknięcia tej osoby.')
     const nowyLink = async () => {
         const { wynik, blad: b } = await wyslij<Zaproszenie>({ akcja: 'nowy-link', id: k.id, wersja: dane.wersja })
         if (b || !wynik) ustawKom({ tekst: b ?? 'Nie udało się utworzyć linku.', blad: true }); else { ustawLink(wynik); odswiez() }
@@ -88,6 +94,11 @@ export default function KartaKonta() {
                             </tbody>
                         </table>
                     </div>
+                    <span className="pn-etyk">osoba w drzewie i logowanie</span>
+                    <div className="wa wa-w-karcie"><Powiazane etykieta="kim jest w drzewie" wybrane={osoba ? [osoba] : []} cele={cele} dodaj={(c) => ustawOsoba(c.id)} usun={() => ustawOsoba(null)} placeholder={osoba ? 'zmień: wpisz imię i nazwisko' : 'wpisz imię i nazwisko'} /></div>
+                    <span className="pn-maly">Na kartach osób to konto zobaczy pokrewieństwo liczone od wskazanej osoby, np. „brat dziadka”.</span>
+                    <label className="pn-wybor"><input type="checkbox" checked={bezKonca && tylkoCzyta} disabled={!tylkoCzyta} onChange={(e) => ustawBezKonca(e.target.checked)} /> domowe urządzenie (np. tablet) – nie wylogowuj</label>
+                    <span className="pn-maly">{tylkoCzyta ? 'Bez zaznaczenia konto wylogowuje się po 180 dniach nieużywania. Dostęp odbierzesz w każdej chwili przyciskiem „zablokuj” albo „wyloguj ze wszystkich urządzeń”.' : 'Dłuższe logowanie jest tylko dla kont, które wyłącznie czytają treści „dla bliskich”. To konto wylogowuje się po 30 dniach.'}</span>
                     <span className="pn-etyk">zakres miejscowości</span>
                     <WyborZakresu zakres={zakres} kregi={dane.kregi} onZmiana={ustawZakres} />
                     {ma.has('plany-teren') && !ma.has('plany') && (

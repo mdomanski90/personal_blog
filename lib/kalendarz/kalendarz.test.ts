@@ -7,7 +7,7 @@ import path from 'node:path'
 import { adresKarty, nadajHaslo, KonfliktKalendarza, sprawdzDostep, uid, uniewaznijAdres, wczytajUstawienia, wskazaniePewne, wyborZ, wyczyscProby, zablokowany, zapiszNieudana, zastosujZmiane, zbudujPlik } from './dane'
 import { opis, plikIcs, zawin } from './ics'
 import { nowiWKregach, odznacz, poprawKregi, przelaczKrag, przelaczMalzonkow, zaznacz, type Zaznaczenie } from './kregi'
-import { dopelniaczOpisu, miejscaWKregach, nazwaPary, opisPary, pokrewienstwa } from './pokrewienstwo'
+import { dopelniaczOpisu, miejscaWKregach, nazwaPary, opisPary, opisPokrewienstwa, pokrewienstwa } from './pokrewienstwo'
 import { drzewoPrzykladowe, osoba, rodzina, stan, wybor } from './proba'
 import { domyslne, kluczRocznicy, odczytajUstawienia, poprawPominiete, type UstawieniaKalendarza } from './ustawienia'
 import { dzisWPolsce, okragla, pelnyDzien, policz, priorytet, przesun, wRoku, wydarzenia, zmarliWWyborze, type StanDrzewa, type Wybor } from './wydarzenia'
@@ -195,6 +195,10 @@ test('kręgi: ktoś nowy w drzewie nie trafia do kalendarza sam – panel o nieg
     const mn = miejscaWKregach({ osoby: n.drzewo.osoby, relacje: n.relacje }, 'ja')
     assert.deepEqual(nowiWKregach(a, mn, new Set(['brat-dz', 'zona-br', 'siostra-dz'])), ['siostra-dz'])
     assert.ok(!kogo(L(n, wybor({ osoba: 'ja', zyjacy: a.zyjacy }))).includes('siostra-dz'))
+})
+test('pokrewieństwo na karcie osoby: opis względem osoby z konta; dla siebie, obcych i nieznanych – nic', () => {
+    const s = drzewoKregow(), d = { osoby: s.drzewo.osoby, relacje: s.relacje }, o = (ja: string, id: string) => opisPokrewienstwa(d, ja, id)
+    assert.deepEqual([o('ja', 'brat-dz'), o('ja', 'zona-br'), o('ja', 'tesciowa'), o('ja', 'ja'), o('ja', 'obcy'), o('nie-ma', 'ja'), o('ja', 'nie-ma')], ['brat dziadka', 'żona brata dziadka', 'matka żony', null, null, null, null])
 })
 test('kręgi zmarłych jako zakres: działają od razu, bez wskazanej osoby – nikt; żyjący z kręgu dalej niewidoczni', () => {
     const s = drzewoKregow(), k = (kregi: string[], osobaOd: string | null = 'ja') => kogo(L(s, wybor({ osoba: osobaOd, zakres: zakres({ tryb: 'kregi', kregi }) })))

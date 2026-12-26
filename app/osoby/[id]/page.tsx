@@ -16,6 +16,8 @@ import { odmiana } from '@/lib/tekst'
 import { pochowkiOsoby } from '@/lib/plany/serwer'
 import { numerTekst } from '@/lib/plany/numeracja'
 import { logowanieWlaczone } from '@/lib/sesja'
+import { zalogowanyTeraz } from '@/lib/konta/straz'
+import { opisPokrewienstwa } from '@/lib/kalendarz/pokrewienstwo'
 import CopyLinkButton from '../../components/CopyLinkButton'
 import Zgloszenie from '../../components/Zgloszenie'
 import { Sekcja, Strona, Tresc, TytulStrony } from '../../components/Uklad'
@@ -155,6 +157,11 @@ export default async function KartaOsoby({ params, searchParams }: { params: Pro
         o.przydomek && `${o.plec === 'K' ? 'zwana' : o.plec === 'M' ? 'zwany' : 'zwany(-a)'} „${o.przydomek}”`,
         o.inneNazwiska?.length && `${o.plec === 'K' ? 'z domu / także' : 'także'}: ${o.inneNazwiska.join(', ')}`,
     ].filter(Boolean).join(' · ')
+    // 26.12: pokrewieństwo liczone od osoby przypisanej do konta (panel → konta i dostęp). Tylko dla zalogowanego konta, które widzi też
+    // kartę tej osoby; przy wspólnym haśle nie wiadomo, kto patrzy, więc nic nie pokazujemy
+    const mojaOsoba = poziom === 'publiczne' ? undefined : (await zalogowanyTeraz())?.konto.osoba
+    const kimJest = mojaOsoba && widac(mojaOsoba) ? opisPokrewienstwa({ osoby: s.drzewo.osoby, relacje: s.relacje }, mojaOsoba, id) : null
+    const pokrewienstwo = kimJest && `pokrewieństwo: ${kimJest} (względem: ${nazwaOsoby(s.drzewo.osoby.get(mojaOsoba!)!)})`
     const spis = spisCzesci([(bio?.tresc || bio?.lead) && 'biogram', 'życie', 'rodzina', html && 'drzewo', o.notatki && poziom !== 'publiczne' && 'notatki', materialyOsoby.length > 0 && 'zdjęcia i materiały', ...czesciPowiazan(siec), 'jak cytować', wierszeZrodel.length > 0 && 'źródła'], { wstep: !!bio?.lead, wstepTo: 'biogram' })
     // decyzja 22.11: bez portretu – fotografia z archiwum przypięta do osoby (najstarsza); prośba o zdjęcie tylko, gdy nie ma żadnej
     const zdjArch = o.portret ? null : zdjecieOsoby(materialyOsoby, lataMaterialu)
@@ -180,7 +187,7 @@ export default async function KartaOsoby({ params, searchParams }: { params: Pro
         </div>
     ) : undefined
     const naglowek = (
-        <NaglowekKarty sciezka={[]} tytul={tytul} linia={podstawowe ? [podstawowe] : undefined} lead={bio?.lead ? bezNawiasow(bio.lead, kontekst.rozwiaz) : undefined} wstepTo="biogram">
+        <NaglowekKarty sciezka={[]} tytul={tytul} linia={podstawowe || pokrewienstwo ? [podstawowe, pokrewienstwo].filter((x): x is string => !!x) : undefined} lead={bio?.lead ? bezNawiasow(bio.lead, kontekst.rozwiaz) : undefined} wstepTo="biogram">
             {o.inneZapisy?.length ? <p className="m-0 tekst-opis-maly text-[var(--tekst-opis)]">w źródłach także: {o.inneZapisy.join(' · ')}</p> : null}
             {prosbaOZdjecie && (
                 // na wąskim ekranie zamiast pola „brak zdjęcia” – krótka prośba (pole wypychałoby dane w dół)
