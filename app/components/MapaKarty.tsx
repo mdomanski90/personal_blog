@@ -4,6 +4,7 @@
 // KontekstMapyKarty), pod mapą podpis i „legenda”. Pełny ekran: mapa na całe okno, Esc zamyka, fokus wraca na przycisk ⤢.
 
 import * as React from 'react'
+import { pelnyEkran } from '@/lib/ekran'
 import { useFokusPowrotu } from '@/lib/ruch'
 import { KontekstMapyKarty } from './KontekstMapyKarty'
 
@@ -11,7 +12,7 @@ export default function MapaKarty({ mapa, wysokosc = 200, podpis, legenda }: { m
     const [pelny, ustawPelny] = React.useState(false)
     const ramka = React.useRef<HTMLDivElement>(null)
     const zamknij = React.useCallback(() => { ustawPelny(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}) }, [])
-    const otworz = React.useCallback(() => { ustawPelny(true); ramka.current?.requestFullscreen?.().catch(() => {}) }, [])
+    const otworz = React.useCallback(() => { ustawPelny(true); pelnyEkran(ramka.current) }, [])
     const przelacz = React.useCallback(() => (pelny ? zamknij() : otworz()), [pelny, zamknij, otworz])
     React.useEffect(() => {
         if (!pelny) return

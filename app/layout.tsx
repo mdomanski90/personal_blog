@@ -32,6 +32,8 @@ export default function RootLayout({
                 <link rel="stylesheet" href="/api/wyglad.css" />
                 {/* emblemat rysuje się tylko przy pierwszym wejściu w danej sesji karty (przed malowaniem strony, bez mignięcia) */}
                 <script dangerouslySetInnerHTML={{ __html: "try{if(sessionStorage.getItem('emblemat'))document.documentElement.dataset.emblemat='1'}catch(e){}" }} />
+                {/* domowy tablet (lib/ekran.ts): krótszy nagłówek od pierwszego malowania, bez przeskoku */}
+                <script dangerouslySetInnerHTML={{ __html: "try{if(/[?&]ekran=1(&|$)/.test(location.search)||sessionStorage.getItem('odp-ekran'))document.documentElement.dataset.ekran='1'}catch(e){}" }} />
             </head>
             <body>
             <ThemeProvider

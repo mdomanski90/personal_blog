@@ -9,6 +9,7 @@
 // Siatka i klasy: .plan-aplet (globals.css). Zachowanie przybliżania: lib/przyblizenie.ts.
 
 import * as React from 'react'
+import { pelnyEkran } from '@/lib/ekran'
 import { Shrink } from 'lucide-react'
 import { ListaZakladek, atrybutyPanelu } from '../Zakladki'
 import { useFokusPowrotu, useUwiezionyFokus } from '@/lib/ruch'
@@ -85,7 +86,7 @@ export default function RamaPrzegladarki<Z extends string>({ prefix, etykietaPas
     }, [])
     const otworzPelny = () => {
         ustawPelny(true)
-        ramka.current?.requestFullscreen?.().catch(() => {})
+        pelnyEkran(ramka.current)
     }
     const escRef = React.useRef(escZamyka)
     escRef.current = escZamyka

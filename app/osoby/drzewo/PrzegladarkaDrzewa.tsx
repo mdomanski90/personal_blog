@@ -15,6 +15,7 @@ import { SKALA_START, dopasowana, ogranicz, przewiniecie } from '@/lib/osoby/drz
 import { KLAWISZE_PRZYBLIZENIA, KROK_PRZYCISKU, klawiszPrzyblizenia, wskazowkaPrzyblizenia } from '@/lib/przyblizenie'
 import RamaPrzegladarki, { PasekPanelu, useKolkoPrzyblizenia, useRama } from '@/app/components/aplet/RamaPrzegladarki'
 import PanelPlanu, { CalyPanelu, CzescPanelu, WierszPanelu } from '@/app/components/plan/PanelPlanu'
+import { nasluchujSzczypania } from '@/app/components/szczypanie'
 import { przygotuj } from '@/app/components/DrzewaLinie'
 
 export interface OsobaPanelu {
@@ -141,7 +142,7 @@ function WidokDrzewa({ html, osoby, od, rody, ustawPokolenia }: Wlasciwosci & { 
     React.useEffect(() => {
         const { fig, przew } = elementy()
         if (!fig || !przew) return undefined
-        const sprzataj = przygotuj(fig)
+        const sprzataj = przygotuj(fig, { wlasnaSkala: true })
         const kw = kotwica.current
         kotwica.current = null
         const kartaKotwicy = kw ? przew.querySelector<HTMLElement>(`.dr-karta[data-id="${CSS.escape(kw.id)}"]`) : null
@@ -186,6 +187,12 @@ function WidokDrzewa({ html, osoby, od, rody, ustawPokolenia }: Wlasciwosci & { 
         przerwij.current()
         ustawSkale(ogranicz(skala.current * czynnik), x, y)
     })
+
+    // dwa palce – jak kółko: przybliżają drzewo, nie stronę
+    React.useEffect(() => {
+        const { przew } = elementy()
+        return przew ? nasluchujSzczypania(przew, { skala: () => skala.current, ustaw: (s) => { przerwij.current(); ustawSkale(s) } }) : undefined
+    }, [html, ustawSkale])
 
     // wybrana osoba obwiedziona na drzewie i przewinięta do widoku, gdy jest poza oknem (bez przewijania strony)
     React.useEffect(() => {

@@ -1,7 +1,7 @@
 // PK (decyzja 18.11): płynne przybliżanie całego drzewa.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { SKALA_MAX, SKALA_MIN, dopasowana, ogranicz, przewiniecie, skalaZKolka } from './drzewo-zoom'
+import { SKALA_MAX, SKALA_MIN, dopasowana, ogranicz, przewiniecie, skalaSzczypania, skalaZKolka } from './drzewo-zoom'
 
 test('skala w granicach 0,3–2', () => {
     assert.equal(ogranicz(0.1), SKALA_MIN)
@@ -27,4 +27,12 @@ test('⤢: cała plansza w oknie – mniejszy z ilorazów, w granicach', () => {
     assert.equal(dopasowana(1000, 700, 2000, 800), 0.5)
     assert.equal(dopasowana(1000, 700, 500, 350), SKALA_MAX)
     assert.equal(dopasowana(1000, 700, 20000, 800), SKALA_MIN)
+})
+
+test('szczypanie: skala rośnie razem z odległością palców, w granicach przybliżenia', () => {
+    assert.equal(skalaSzczypania(1, 100, 150), 1.5)
+    assert.equal(skalaSzczypania(1, 100, 50), 0.5)
+    assert.equal(skalaSzczypania(1, 100, 1000), SKALA_MAX)
+    assert.equal(skalaSzczypania(1, 100, 1), SKALA_MIN)
+    assert.equal(skalaSzczypania(0.8, 0, 50), 0.8)
 })

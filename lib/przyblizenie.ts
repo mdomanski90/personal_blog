@@ -26,7 +26,7 @@ export function klawiszPrzyblizenia(klawisz: string): AkcjaPrzyblizenia | null {
 }
 
 /** Podpowiedź pod widokiem: najpierw to, co robi kliknięcie w danym narzędziu, potem wspólne przesuwanie i przybliżanie. */
-export const wskazowkaPrzyblizenia = (klik: string): string => `${klik} · przeciągnij – przesuń · kółko – przybliż · Shift + kółko – w bok`
+export const wskazowkaPrzyblizenia = (klik: string): string => `${klik} · przeciągnij – przesuń · kółko albo dwa palce – przybliż · Shift + kółko – w bok`
 
 /** Wiersz „klawiatura” w panelu – część wspólna. */
 export const KLAWISZE_PRZYBLIZENIA = '+ − – przybliż · 0 – całość'
