@@ -57,12 +57,15 @@ export function rozwinieciaZAdresu(v: string | null | undefined): Rozwiniecie[] 
 export const rozwinieciaDoAdresu = (r: Rozwiniecie[]): string => r.map((x) => `${x.r}.${x.id}`).join(',')
 
 // ---------- układ drzewa ----------
-// Pokolenia w wierszach po 100 px (jak wiersze tabeli), etykieta pokolenia w lewej kolumnie (164 px – ta sama co
+// Pokolenia w wierszach po 118 px, etykieta pokolenia w lewej kolumnie (164 px – ta sama co
 // etykiety na karcie osoby). Para stoi obok siebie, łącznik z ⚭ pośrodku; od łącznika kreska do dzieci tej pary.
 // Wszystko liczone tu, na serwerze: położenie kart i linie (SVG) – przeglądarka tylko przewija i powiększa.
 
-// karta 124×60 (do trzech wierszy imienia i nazwiska), w wierszu 100 px – środek karty na wysokości 50
-const KW = 124, KH = 60, MALZ = 22, RODZ = 12, GRUPA = 28, WIERSZ = 100, GORA = 20
+// karta 124×70: trzy wiersze imienia i nazwiska z latami (58 px) i po obu stronach miejsce na plakietkę, która wchodzi na kartę
+// 4 px (26.12: przy 60 px plakietki zasłaniały imię i lata); wysokość taka sama w .dr-karta (globals.css)
+const KW = 124, KH = 70, MALZ = 22, RODZ = 12, GRUPA = 28, WIERSZ = 118, GORA = 20
+/** klamra rodzeństwa bez pokazanych rodziców: tyle nad kartą, żeby minąć plakietkę „↑ 3 pok.” (16 px) */
+const NAD_PLAKIETKA = 22
 /** DRZ-12: wolne rzędy nad przodkami na rozwinięcia „↑” (puste rzędy są potem obcinane) */
 const ZAPAS = 6
 const LEWA = 164, PRAWA = 16
@@ -406,7 +409,8 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
     /** o ile wyższy jest rząd r (miejsce na tory pod kartami) */
     const dodatek = (r: number) => (r < pierwszy ? 0 : Math.max(0, PIERWSZY_TOR + TOR * torow(r) - 4 - WIERSZ))
     // pierwszy rząd wyższy: podpisy „rodzina ojca / matki” nad plakietkami „↑ 2 pok.”, klamry rodzeństwa bez pokazanych rodziców
-    const glowa = Math.max(podzial !== null ? 16 : 0, TOR * (torow(pierwszy - 1) - 1))
+    const klamry = torow(pierwszy - 1)
+    const glowa = (podzial !== null ? (klamry ? 24 : 16) : klamry ? 4 : 0) + TOR * Math.max(0, klamry - 1)
     const przesun = Array.from({ length: Math.max(ostatni + 2, 1) }, () => 0)
     for (let r = pierwszy + 1; r < przesun.length; r++) przesun[r] = przesun[r - 1] + dodatek(r - 1)
     const oy = (y: number) => y - pierwszy * WIERSZ + glowa + (przesun[Math.floor(y / WIERSZ)] ?? 0)
@@ -421,7 +425,7 @@ export function drzewoOsoby(s: StanOsob, id: string, op: OpcjeDrzewa, poziom: Wi
         const dol = oy(yGory(r + 1))
         dodaj(u.f, sciezka(u, {
             x: ox, gora: oy(zr.sy), dol, obce: U.filter((q) => q !== u),
-            tor: (t) => (r < pierwszy ? dol - 14 - TOR * (ile - 1 - t) : oy(r * WIERSZ) + PIERWSZY_TOR + TOR * t),
+            tor: (t) => (r < pierwszy ? dol - NAD_PLAKIETKA - TOR * (ile - 1 - t) : oy(r * WIERSZ) + PIERWSZY_TOR + TOR * t),
         }))
     }
     // pod każdą kreską niewidoczna, szeroka – łatwo na nią najechać albo dotknąć (podświetlenie rodziny – DrzewaLinie)
