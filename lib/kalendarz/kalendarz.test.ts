@@ -7,7 +7,7 @@ import path from 'node:path'
 import { adresKarty, nadajHaslo, KonfliktKalendarza, sprawdzDostep, uid, uniewaznijAdres, wczytajUstawienia, wskazaniePewne, wyborZ, wyczyscProby, zablokowany, zapiszNieudana, zastosujZmiane, zbudujPlik } from './dane'
 import { opis, plikIcs, zawin } from './ics'
 import { nowiWKregach, odznacz, poprawKregi, przelaczKrag, przelaczMalzonkow, zaznacz, type Zaznaczenie } from './kregi'
-import { dopelniaczOpisu, miejscaWKregach, nazwaPary, opisPary, opisPokrewienstwa, pokrewienstwa } from './pokrewienstwo'
+import { dopelniaczOpisu, miejscaWKregach, nazwaPary, opisPary, opisPokrewienstwa, skrocPra, pokrewienstwa } from './pokrewienstwo'
 import { drzewoPrzykladowe, osoba, rodzina, stan, wybor } from './proba'
 import { domyslne, kluczRocznicy, odczytajUstawienia, poprawPominiete, type UstawieniaKalendarza } from './ustawienia'
 import { dzisWPolsce, okragla, pelnyDzien, policz, priorytet, przesun, wRoku, wydarzenia, zmarliWWyborze, type StanDrzewa, type Wybor } from './wydarzenia'
@@ -195,6 +195,16 @@ test('kręgi: ktoś nowy w drzewie nie trafia do kalendarza sam – panel o nieg
     const mn = miejscaWKregach({ osoby: n.drzewo.osoby, relacje: n.relacje }, 'ja')
     assert.deepEqual(nowiWKregach(a, mn, new Set(['brat-dz', 'zona-br', 'siostra-dz'])), ['siostra-dz'])
     assert.ok(!kogo(L(n, wybor({ osoba: 'ja', zyjacy: a.zyjacy }))).includes('siostra-dz'))
+})
+test('dalekie pokolenia: liczba zamiast „prapra…” na ekranie i zgodna z liczbą pokoleń; w pliku pełne słowo', () => {
+    assert.deepEqual(['prababcia', 'praprababcia', 'praprapradziadek', 'brat prapraprapradziadka', 'praprapradziadkowie', 'żona syna brata prapraprababci', 'prapraprawnuczka siostry'].map(skrocPra),
+        ['prababcia', 'praprababcia', '3×pradziadek', 'brat 4×pradziadka', '3×pradziadkowie', 'żona syna brata 3×prababci', '3×prawnuczka siostry'])
+    // łańcuch matek m1…m9 nad „ja”: m2 = babcia, m3 = prababcia (1), więc m9 ma „pra” siedem razy
+    const o = [osoba('ja', 'Ja', 'Testowy', 'M', { ur: '1990-01-01', zyje: 'tak' }), ...Array.from({ length: 9 }, (_, i) => osoba(`m${i + 1}`, `M${i + 1}`, 'Testowa', 'K', { ur: `${1960 - 30 * i}-02-03`, zm: `${2020 - 30 * i}-04-05`, zyje: 'nie' }))]
+    const s = stan(o, Array.from({ length: 9 }, (_, i) => rodzina(`r${i}`, undefined, `m${i + 1}`, [i ? `m${i}` : 'ja']))), m = miejscaWKregach({ osoby: s.drzewo.osoby, relacje: s.relacje }, 'ja')
+    assert.deepEqual([2, 3, 4, 5, 9].map((n) => m.get(`m${n}`)!.opis), ['babcia', 'prababcia', 'praprababcia', '3×prababcia', '7×prababcia'])
+    const w = L(s, wybor({ osoba: 'ja' })).find((x) => x.osoby[0] === 'm9')!
+    assert.deepEqual([w.ktoTo, w.pokrewienstwo], ['7×prababcia', `${'pra'.repeat(7)}babcia`])
 })
 test('pokrewieństwo na karcie osoby: opis względem osoby z konta; dla siebie, obcych i nieznanych – nic', () => {
     const s = drzewoKregow(), d = { osoby: s.drzewo.osoby, relacje: s.relacje }, o = (ja: string, id: string) => opisPokrewienstwa(d, ja, id)

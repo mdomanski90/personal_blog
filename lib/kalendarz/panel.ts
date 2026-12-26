@@ -35,8 +35,8 @@ export interface Podglad {
     /** oba kalendarze razem – dzień z 2 kartkami i 3 urodzinami to 5 */
     liczby: LiczbyKalendarza
     wydarzen: Record<Kalendarz, number>
-    /** osób w zakresie i ilu z nich to żyjący niezaznaczeni – tych kalendarz nie pokaże */
-    zakres: { osob: number; zyjacyNiezaznaczeni: number }
+    /** osoby z wyboru „zmarli”, które serwis uważa za żyjące i których nie zaznaczono – kalendarz ich nie pokaże */
+    zyjacyWZakresie: string[]
     /** zmarli objęci wyborem, od najbliższego kręgu; `rocznic` – ile kartek w najbliższym roku (0 – np. bez pełnej daty) */
     zmarli: { id: string; rocznic: number }[]
     /** cały rok razem z wykluczonymi – panel sam je oddziela, więc wykluczenie widać od razu */
@@ -81,11 +81,12 @@ export async function podglad(zmiana?: ZmianaUstawien): Promise<Podglad> {
     const rocznic = new Map<string, number>()
     for (const x of L) if (x.kalendarz === 'kartki') for (const id of x.osoby) rocznic.set(id, (rocznic.get(id) ?? 0) + 1)
     const nazwisko = (id: string) => nazwaOsoby(s.drzewo.osoby.get(id)!)
+    const odNajblizszych = (a: string, b: string) => (blisko(a) === blisko(b) ? 0 : blisko(a) - blisko(b)) || porownajPl(nazwisko(a), nazwisko(b))
     const wszystkie = w.wylaczone.size || w.pominiete.size ? wydarzenia(s, { ...w, wylaczone: new Set(), pominiete: new Set() }, od, przesun(od, 364), rok) : L
     return {
         od, liczby: policz(L, od, 365), wydarzen: { kartki: ile('kartki'), zyjacy: ile('zyjacy') },
-        zakres: { osob: zakres.size, zyjacyNiezaznaczeni: [...zakres].filter((id) => czyZyje(s.drzewo.osoby.get(id)!, s.lata.get(id), rok) && !w.zyjacy.has(id)).length },
-        zmarli: [...zmarliWWyborze(s, w, rok, zakres)].sort((a, b) => (blisko(a) === blisko(b) ? 0 : blisko(a) - blisko(b)) || porownajPl(nazwisko(a), nazwisko(b))).map((id) => ({ id, rocznic: rocznic.get(id) ?? 0 })),
+        zyjacyWZakresie: [...zakres].filter((id) => czyZyje(s.drzewo.osoby.get(id)!, s.lata.get(id), rok) && !w.zyjacy.has(id) && !w.wylaczone.has(id)).sort(odNajblizszych),
+        zmarli: [...zmarliWWyborze(s, w, rok, zakres)].sort(odNajblizszych).map((id) => ({ id, rocznic: rocznic.get(id) ?? 0 })),
         osoba: u.osoba, miejsca: Object.fromEntries(miejsca),
         rok: wszystkie.map(({ dnia, kalendarz, rodzaj, tytul, lata, ktoTo, osoby }) => ({
             klucz: kluczRocznicy(rodzaj, osoby), dnia, kalendarz, rodzaj, tytul, lata, ktoTo, osoby: osoby.map((id) => ({ id, nazwa: nazwaZRodem(s, s.drzewo.osoby.get(id)!) })),

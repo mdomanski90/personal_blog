@@ -9,7 +9,7 @@ import { czyZyje, zdarzenie, type Osoba, type Rodzina, type Zdarzenie } from '..
 import type { StanOsob } from '../osoby/dane'
 import { formaPoLiczbie } from '../tekst'
 import { wKregach } from './kregi'
-import { malzonkowieOsoby, miejscaWKregach, nazwaPary, opisPary, pokrewienstwa, potomkowie, przodkowie, rodzinaMalzonka, type Pokrewienstwo } from './pokrewienstwo'
+import { malzonkowieOsoby, miejscaWKregach, nazwaPary, opisPary, pokrewienstwa, potomkowie, przodkowie, rodzinaMalzonka, skrocPra, type Pokrewienstwo } from './pokrewienstwo'
 import { nazwaZRodem } from '../osoby/nazwisko-zony'
 import { kluczRocznicy, type Kalendarz, type RodzajRocznicy, type UstawieniaKalendarza, type Zakres } from './ustawienia'
 
@@ -201,7 +201,7 @@ export function wydarzenia(s: StanDrzewa, w: Wybor, od: string, doDnia: string, 
                 ...r, dnia, lat: ile, okragla: okr, priorytet: p, kolejnosc: 0, ...teksty(r, ile, osoby, nazwyRocznicy(s, r.osoby)),
                 lata: r.osoby.length === 1 && r.rodzaj !== 'urodziny' ? lataZmarlego(osoby[0]) : null,
                 pokrewienstwo: r.osoby.length === 1 ? pokr.get(r.osoby[0])?.nazwa ?? null : nazwaPary(pokr.get(r.osoby[0]), pokr.get(r.osoby[1])),
-                ktoTo: (r.osoby.length === 1 ? pokr.get(r.osoby[0])?.opis : opisPary(pokr.get(r.osoby[0]), pokr.get(r.osoby[1]))) ?? (r.osoby.map((id) => poMalzonku.get(id)?.opis).filter(Boolean).join(' i ') || null),
+                ktoTo: skrocPra((r.osoby.length === 1 ? pokr.get(r.osoby[0])?.opis : opisPary(pokr.get(r.osoby[0]), pokr.get(r.osoby[1]))) ?? r.osoby.map((id) => poMalzonku.get(id)?.opis).filter(Boolean).join(' i ')) || null,
                 klucz: [p, stopien, KOLEJ_RODZAJU[r.rodzaj], -ile, r.osoby.join('+')],
             })
         }
