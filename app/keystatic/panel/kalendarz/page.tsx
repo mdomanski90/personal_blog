@@ -5,19 +5,20 @@ import * as React from 'react'
 import type { OsobaKalendarza, Podglad, UstawieniaPanelu } from '@/lib/kalendarz/panel'
 import { KALENDARZE, KLUCZE_RODZAJOW, MAKS_POKOLEN_ZAKRESU, RODZAJE_ROCZNIC, type Kalendarz, type TrybZakresu, type Zakres } from '@/lib/kalendarz/ustawienia'
 import { odmiana as forma } from '@/lib/tekst'
-import { Powiazane, type Cel } from '../materialy/warsztat/Zakladki'
+import { Pastylki, Powiazane, type Cel } from '../materialy/warsztat/Zakladki'
 import { Okno } from '../okno'
 import { kiedy, useDane } from '../wspolne'
+import { nowiWKregach, odznacz, przelaczKrag, przelaczMalzonkow, zaznacz, type Zaznaczenie } from '@/lib/kalendarz/kregi'
+import { Kregi } from './Kregi'
+import { Przeglad } from './Przeglad'
 
 const API = '/api/keystatic/panel/kalendarz'
-const TRYBY: [TrybZakresu, string][] = [['cale', 'całe drzewo'], ['krewni', 'moi krewni'], ['galaz', 'jedna gałąź']]
-const DNI = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota']
-const dzienSlownie = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); return `${d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', timeZone: 'UTC' })}, ${DNI[d.getUTCDay()]}` }
+const TRYBY: [TrybZakresu, string][] = [['cale', 'całe drzewo'], ['krewni', 'moi krewni'], ['kregi', 'wybrane kręgi'], ['galaz', 'jedna gałąź']]
 const KALENDARZY = Object.keys(KALENDARZE) as Kalendarz[]
 
 type Szkic = Omit<UstawieniaPanelu, 'wersja' | 'adresy' | 'wstrzymane'> & { potwierdzone: string[] }
 type Odpowiedz = { ustawienia: UstawieniaPanelu; haslo?: string; uzytkownik?: string; blad?: string }
-const zUstawien = ({ rodzaje, osoba, zakres, zyjacy, dodane, wylaczone }: UstawieniaPanelu): Szkic => ({ rodzaje, osoba, zakres, zyjacy, dodane, wylaczone, potwierdzone: [] })
+const zUstawien = ({ rodzaje, osoba, zakres, zyjacy, dodane, wylaczone, pominiete, kregiZyjacych }: UstawieniaPanelu): Szkic => ({ rodzaje, osoba, zakres, zyjacy, dodane, wylaczone, pominiete, kregiZyjacych, potwierdzone: [] })
 
 async function post<T>(body: unknown): Promise<{ ok: boolean; dane: T & { blad?: string } }> {
     const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
@@ -57,21 +58,6 @@ function Liczby({ p }: { p: Podglad }) {
                 <thead><tr><th scope="col">najbliższe 365 dni</th><th scope="col">wydarzeń</th><th scope="col">średnio na dzień</th><th scope="col">najwięcej w dniu</th><th scope="col">dni pustych</th></tr></thead>
                 <tbody>{KALENDARZY.map((k) => { const l = p.liczby[k]; return <tr key={k}><th scope="row">{KALENDARZE[k].nazwa}</th><td>{l.wydarzen}</td><td>{l.srednio.toLocaleString('pl-PL', { minimumFractionDigits: 2 })}</td><td>{l.najwiecej}</td><td>{l.dniPustych}</td></tr> })}</tbody>
             </table>
-        </div>
-    )
-}
-
-function Najblizsze({ p }: { p: Podglad }) {
-    const dni = [...new Set(p.dni30.map((w) => w.dnia))]
-    if (!dni.length) return <p className="pn-szary">W ciągu 30 dni nie ma żadnej rocznicy dla tych ustawień.</p>
-    return (
-        <div className="pn-wiersze pn-przewijane kr-dni" tabIndex={0} role="region" aria-label="najbliższe 30 dni">
-            {dni.map((d) => (
-                <div key={d} className="pn-wiersz kr-dzien">
-                    <b>{dzienSlownie(d)}</b>
-                    <ul>{p.dni30.filter((w) => w.dnia === d).map((w) => <li key={`${w.kalendarz}-${w.kolejnosc}`}>{w.tytul}{w.kalendarz === 'zyjacy' && <span className="pn-tag">żyjący</span>}</li>)}</ul>
-                </div>
-            ))}
         </div>
     )
 }
@@ -146,15 +132,19 @@ export default function KalendarzRocznic() {
     const szkic = React.useMemo(() => zmieniony ?? (u ? zUstawien(u) : null), [zmieniony, u])
     const { podglad, blad: bladPodgladu } = usePodglad(szkic)
     const osoby = React.useMemo(() => new Map(dane?.osoby.map((o) => [o.id, o])), [dane])
+    // kręgi i opisy pokrewieństwa z ostatniego podglądu – ważne tylko dla osoby, od której je policzono
+    const miejscaOsoby = podglad?.osoba ?? null
+    const miejsca = React.useMemo(() => new Map(Object.entries(podglad?.miejsca ?? {})), [podglad])
+    const [zyja, zmarli] = React.useMemo(() => [true, false].map((z) => new Set((dane?.osoby ?? []).filter((o) => o.zyje === z).map((o) => o.id))), [dane])
     const cele = React.useMemo(() => {
-        const cel = (o: OsobaKalendarza, dopisek: string): Cel => ({ id: o.id, nazwa: o.nazwa, rodzaj: 'osoba', dopisek })
+        const cel = (o: OsobaKalendarza, dopisek: string): Cel => ({ id: o.id, nazwa: o.nazwa, rodzaj: 'osoba', dopisek: [miejsca.get(o.id)?.opis, dopisek].filter(Boolean).join(' · '), szukaj: o.wDrzewie })
         const L = dane?.osoby ?? []
         return {
             wszyscy: L.map((o) => cel(o, [o.lata, o.miejsce].filter(Boolean).join(' · '))),
             zyjacy: L.filter((o) => o.zyje).map((o) => cel(o, [o.lata, o.miejsce, o.dzienUrodzenia ? '' : 'bez dnia urodzenia'].filter(Boolean).join(' · '))),
             zmarli: L.filter((o) => !o.zyje).map((o) => cel(o, [o.lata, o.miejsce, o.widocznosc === 'ja' ? 'tylko ja' : ''].filter(Boolean).join(' · '))),
         }
-    }, [dane])
+    }, [dane, miejsca])
     React.useEffect(() => {
         if (!zmieniony) return
         const f = (e: BeforeUnloadEvent) => e.preventDefault()
@@ -186,10 +176,14 @@ export default function KalendarzRocznic() {
     const jedna = (etykieta: string, wartosc: string | null, ustaw: (id: string | null) => void, placeholder: string) => (
         <Powiazane etykieta={etykieta} wybrane={wartosc ? [wartosc] : []} cele={cele.wszyscy} dodaj={(c) => ustaw(c.id)} usun={() => ustaw(null)} placeholder={wartosc ? 'zmień: wpisz imię i nazwisko' : placeholder} />
     )
-    const lista = (etykieta: string, pole: 'zyjacy' | 'dodane' | 'wylaczone', kogo: Cel[], placeholder = 'wpisz imię i nazwisko') => (
+    const lista = (etykieta: string, pole: 'dodane' | 'wylaczone', kogo: Cel[], placeholder = 'wpisz imię i nazwisko') => (
         <Powiazane etykieta={etykieta} wybrane={szkic[pole]} cele={kogo} dodaj={(c) => zmien({ [pole]: [...szkic[pole], c.id] })} usun={(id) => zmien({ [pole]: szkic[pole].filter((x) => x !== id) })} placeholder={placeholder} />
     )
-    const z = szkic.zakres, brakOsoby = (z.tryb === 'krewni' && !szkic.osoba) || (z.tryb === 'galaz' && !z.przodek)
+    const liczy = miejscaOsoby !== szkic.osoba
+    const zazn = (f: (x: Zaznaczenie) => Zaznaczenie) => zmien(f({ zyjacy: szkic.zyjacy, kregiZyjacych: szkic.kregiZyjacych }))
+    const nowi = szkic.osoba && !liczy ? nowiWKregach(szkic, miejsca, zyja) : []
+    const nazwyZyjacych = new Map(cele.zyjacy.map((c) => [c.id, c]))
+    const z = szkic.zakres, brakOsoby = ((z.tryb === 'krewni' || z.tryb === 'kregi') && !szkic.osoba) || (z.tryb === 'galaz' && !z.przodek)
 
     return (
         <>
@@ -207,6 +201,10 @@ export default function KalendarzRocznic() {
                     {wstrzymane.map((id) => <span key={id} className="pn-rzad">{osoby.get(id) ? `${osoby.get(id)!.nazwa} ${osoby.get(id)!.lata}` : `${id} (nie ma w drzewie)`}{osoby.has(id) && <button type="button" className="pn-btn pn-btn-maly" onClick={() => zmien({ potwierdzone: [...szkic.potwierdzone, id] })}>to ta sama osoba</button>}</span>)}
                 </div></div>
             )}
+            <section className="pn-karta" aria-labelledby="kr-osoba">
+                <h2 id="kr-osoba">od kogo liczyć pokrewieństwo</h2>
+                <div className="wa wa-w-karcie">{jedna('osoba w drzewie', szkic.osoba, (osoba) => zmien({ osoba, kregiZyjacych: { ...szkic.kregiZyjacych, wlaczone: [], pomijani: [] } }), 'znajdź siebie w drzewie')}</div>
+            </section>
             <div className="pn-stosy pn-stosy-szeroko">
                 <div className="pn-stos">
                     <section className="pn-karta" aria-labelledby="kr-rodzaje">
@@ -226,45 +224,59 @@ export default function KalendarzRocznic() {
 
                     <section className="pn-karta" aria-labelledby="kr-zyjacy">
                         <h2 id="kr-zyjacy">żyjący</h2>
-                        <p className="pn-maly">Nikt żyjący nie trafi do kalendarza bez zaznaczenia tutaj. Rocznica ślubu pojawi się, gdy zaznaczysz każde z żyjących małżonków.</p>
-                        <div className="wa wa-w-karcie">{lista(`zaznaczeni · ${szkic.zyjacy.length}`, 'zyjacy', cele.zyjacy)}</div>
+                        <p className="pn-maly">Włącz kręgi, które Cię interesują – zaznaczą się wszyscy żyjący z tych kręgów. Bez zaznaczenia nikt żyjący nie trafi do kalendarza. Rocznica ślubu pojawi się, gdy zaznaczone jest każde z żyjących małżonków.</p>
+                        {szkic.osoba ? <Kregi nazwa="kręgi żyjących" miejsca={miejsca} kto={zyja} wlaczone={szkic.kregiZyjacych.wlaczone} malzonkowie={szkic.kregiZyjacych.malzonkowie} zaznaczeni={new Set(szkic.zyjacy)} liczy={liczy}
+                            przelacz={(k) => zazn((x) => przelaczKrag(x, k, miejsca, zyja))} przelaczMalzonkow={() => zazn((x) => przelaczMalzonkow(x, miejsca, zyja))} /> : <p className="pn-info">Wskaż wyżej, od kogo liczyć pokrewieństwo – wtedy pojawią się kręgi.</p>}
+                        {nowi.length > 0 && <div className="pn-info"><div className="pn-kol">
+                            <span>We włączonych kręgach są osoby jeszcze niezaznaczone: {nowi.map((id) => `${osoby.get(id)?.nazwa ?? id} (${miejsca.get(id)?.opis ?? ''})`).join(', ')}.</span>
+                            <span className="pn-rzad"><button type="button" className="pn-btn pn-btn-maly" onClick={() => zazn((x) => zaznacz(x, nowi))}>zaznacz</button><button type="button" className="pn-btn pn-btn-maly" onClick={() => zazn((x) => odznacz(x, nowi, miejsca))}>pomiń</button></span>
+                        </div></div>}
+                        <div className="wa wa-w-karcie">
+                            <Powiazane etykieta={`zaznaczeni · ${szkic.zyjacy.length}`} wybrane={szkic.zyjacy} cele={cele.zyjacy} ukryjWybrane dodaj={(c) => zazn((x) => zaznacz(x, [c.id]))} usun={() => undefined} placeholder="dodaj pojedynczą osobę: imię i nazwisko" />
+                            {szkic.zyjacy.length > 0 && <details className="kr-zaznaczeni" open={szkic.zyjacy.length <= 12}>
+                                <summary>lista zaznaczonych – × odznacza jedną osobę</summary>
+                                <Pastylki wybrane={szkic.zyjacy} nazwy={nazwyZyjacych} usun={(id) => zazn((x) => odznacz(x, [id], miejsca))} />
+                            </details>}
+                        </div>
                     </section>
-
+                </div>
+                <div className="pn-stos">
                     <section className="pn-karta" aria-labelledby="kr-zakres">
                         <h2 id="kr-zakres">zmarli – czyje rocznice</h2>
                         <div className="wa wa-w-karcie">
-                            {jedna('pokrewieństwo liczone od', szkic.osoba, (osoba) => zmien({ osoba }), 'znajdź siebie w drzewie')}
                             <div className="pn-seg" role="group" aria-label="zakres osób">{TRYBY.map(([k, n]) => <button key={k} type="button" aria-pressed={z.tryb === k} onClick={() => zmienZakres({ tryb: k })}>{n}</button>)}</div>
+                            {z.tryb === 'kregi' && szkic.osoba && <Kregi nazwa="kręgi zmarłych" miejsca={miejsca} kto={zmarli} wlaczone={z.kregi} malzonkowie={z.malzonkowie} liczy={liczy}
+                                przelacz={(k) => zmienZakres({ kregi: z.kregi.includes(k) ? z.kregi.filter((x) => x !== k) : [...z.kregi, k] })} przelaczMalzonkow={() => zmienZakres({ malzonkowie: !z.malzonkowie })} />}
                             {z.tryb === 'galaz' && jedna('gałąź zaczyna się od', z.przodek, (przodek) => zmienZakres({ przodek }), 'wpisz przodka')}
-                            {brakOsoby && <p className="pn-ostrz">{z.tryb === 'krewni' ? 'Wskaż, od kogo liczyć pokrewieństwo' : 'Wskaż przodka, od którego zaczyna się gałąź'} – bez tego kartek nie będzie.</p>}
+                            {brakOsoby && <p className="pn-ostrz">{z.tryb !== 'galaz' ? 'Wskaż wyżej, od kogo liczyć pokrewieństwo' : 'Wskaż przodka, od którego zaczyna się gałąź'} – bez tego kartek nie będzie.</p>}
                             <div className="pn-formularz">
-                                {z.tryb !== 'cale' && <label className="pn-pole"><span>{z.tryb === 'krewni' ? 'pokoleń wstecz' : 'pokoleń w dół'}</span>
+                                {(z.tryb === 'krewni' || z.tryb === 'galaz') && <label className="pn-pole"><span>{z.tryb === 'krewni' ? 'pokoleń wstecz' : 'pokoleń w dół'}</span>
                                     <input className="pn-in" type="number" inputMode="numeric" min={0} max={MAKS_POKOLEN_ZAKRESU} value={z.pokolenia ?? ''} placeholder="wszystkie" onChange={(e) => zmienZakres({ pokolenia: e.target.value === '' ? null : Math.min(MAKS_POKOLEN_ZAKRESU, Math.max(0, Math.trunc(Number(e.target.value)))) })} /></label>}
                                 <PoleRoku etykieta="urodzeni od roku" wartosc={z.urodzeniOd} zmien={(urodzeniOd) => zmienZakres({ urodzeniOd })} />
                                 <PoleRoku etykieta="urodzeni do roku" wartosc={z.urodzeniDo} zmien={(urodzeniDo) => zmienZakres({ urodzeniDo })} />
                             </div>
                             {z.tryb === 'krewni' && <Wybor etykieta="także rodzeństwo przodków i ich rodziny" zazn={z.boczni} zmien={(boczni) => zmienZakres({ boczni })} />}
-                            {z.tryb !== 'cale' && <Wybor etykieta="także małżonkowie tych osób" zazn={z.malzonkowie} zmien={(malzonkowie) => zmienZakres({ malzonkowie })} />}
+                            {(z.tryb === 'krewni' || z.tryb === 'galaz') && <Wybor etykieta="także małżonkowie tych osób" zazn={z.malzonkowie} zmien={(malzonkowie) => zmienZakres({ malzonkowie })} />}
                             {lista('dodaj mimo zakresu', 'dodane', cele.zmarli)}
                             {lista('nie pokazuj nigdy', 'wylaczone', cele.wszyscy)}
                         </div>
                         <p className="pn-maly">Osoby z kartą „tylko ja” pojawią się dopiero po dodaniu ich tutaj z nazwiska.</p>
                     </section>
                 </div>
-                <div className="pn-stos">
-                    <section className="pn-karta" aria-labelledby="kr-podglad">
-                        <h2 id="kr-podglad">podgląd{zmieniony ? ' – zmiany jeszcze niezapisane' : ''}</h2>
-                        {bladPodgladu && <p className="pn-ostrz" role="alert">{bladPodgladu}</p>}
-                        {podglad ? <>
-                            <Liczby p={podglad} />
-                            <p className="pn-maly">W zakresie: {forma(podglad.zakres.osob, ['osoba', 'osoby', 'osób'])}, w tym żyjący niezaznaczeni: {podglad.zakres.zyjacyNiezaznaczeni} – tych kalendarz nie pokaże.</p>
-                            <h3 className="pn-etyk">najbliższe 30 dni</h3>
-                            <Najblizsze p={podglad} />
-                        </> : !bladPodgladu && <p className="pn-szary">liczę…</p>}
-                    </section>
-                    <Adresy u={u} trwa={trwa} wykonaj={wykonaj} />
-                </div>
             </div>
+            <section className="pn-karta" aria-labelledby="kr-podglad">
+                <div className="pn-naglowek">
+                    <h2 id="kr-podglad">przegląd rocznic{zmieniony ? ' – zmiany jeszcze niezapisane' : ''}</h2>
+                    {zmieniony && <button type="button" className="pn-btn pn-btn-gl" disabled={trwa} onClick={zapisz}>zapisz zmiany z przeglądu</button>}
+                </div>
+                {bladPodgladu && <p className="pn-ostrz" role="alert">{bladPodgladu}</p>}
+                {podglad ? <>
+                    <Liczby p={podglad} />
+                    <p className="pn-maly">W zakresie: {forma(podglad.zakres.osob, ['osoba', 'osoby', 'osób'])}, w tym żyjący niezaznaczeni: {podglad.zakres.zyjacyNiezaznaczeni} – tych kalendarz nie pokaże.</p>
+                    <Przeglad p={podglad} x={szkic} zmien={({ wylaczone, pominiete }) => zmien({ wylaczone, pominiete })} odKogo={szkic.osoba ? osoby.get(szkic.osoba)?.nazwa ?? null : null} />
+                </> : !bladPodgladu && <p className="pn-szary">liczę…</p>}
+            </section>
+            <Adresy u={u} trwa={trwa} wykonaj={wykonaj} />
             <OknoHasla h={haslo} onZamknij={zamknijHaslo} />
         </>
     )

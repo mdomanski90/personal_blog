@@ -20,9 +20,9 @@ export function stan(osoby: Osoba[], rodziny: Rodzina[] = [], rok = 2026): StanD
     const relacje = indeksRelacji(drzewo), lata = szacowaneLata(drzewo, relacje)
     return { drzewo, relacje, lata, widocznosc: (id) => (drzewo.osoby.has(id) ? widocznoscOsoby(drzewo.osoby.get(id)!, lata.get(id), rok) : 'ja') }
 }
-export const wybor = (z: Partial<Omit<Wybor, 'dodane' | 'wylaczone' | 'zyjacy'>> & { dodane?: string[]; wylaczone?: string[]; zyjacy?: string[] } = {}): Wybor => {
+export const wybor = (z: Partial<Omit<Wybor, 'dodane' | 'wylaczone' | 'zyjacy' | 'pominiete'>> & { dodane?: string[]; wylaczone?: string[]; zyjacy?: string[]; pominiete?: string[] } = {}): Wybor => {
     const d = domyslne()
-    return { rodzaje: z.rodzaje ?? d.rodzaje, osoba: z.osoba ?? null, zakres: z.zakres ?? d.zakres, dodane: new Set(z.dodane), wylaczone: new Set(z.wylaczone), zyjacy: new Set(z.zyjacy) }
+    return { rodzaje: z.rodzaje ?? d.rodzaje, osoba: z.osoba ?? null, zakres: z.zakres ?? d.zakres, dodane: new Set(z.dodane), wylaczone: new Set(z.wylaczone), zyjacy: new Set(z.zyjacy), pominiete: new Set(z.pominiete) }
 }
 
 /** Rodzina zmyślona: ja (Adam) z rodzicami, dziadkami, pradziadkami, rodzeństwem, wujostwem i kuzynostwem. */

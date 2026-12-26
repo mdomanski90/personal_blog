@@ -6,9 +6,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { adresKarty, nadajHaslo, KonfliktKalendarza, sprawdzDostep, uid, uniewaznijAdres, wczytajUstawienia, wskazaniePewne, wyborZ, wyczyscProby, zablokowany, zapiszNieudana, zastosujZmiane, zbudujPlik } from './dane'
 import { opis, plikIcs, zawin } from './ics'
-import { nazwaPary, pokrewienstwa } from './pokrewienstwo'
+import { nowiWKregach, odznacz, poprawKregi, przelaczKrag, przelaczMalzonkow, zaznacz, type Zaznaczenie } from './kregi'
+import { dopelniaczOpisu, miejscaWKregach, nazwaPary, opisPary, pokrewienstwa } from './pokrewienstwo'
 import { drzewoPrzykladowe, osoba, rodzina, stan, wybor } from './proba'
-import { domyslne, odczytajUstawienia, type UstawieniaKalendarza } from './ustawienia'
+import { domyslne, kluczRocznicy, odczytajUstawienia, poprawPominiete, type UstawieniaKalendarza } from './ustawienia'
 import { dzisWPolsce, okragla, pelnyDzien, policz, priorytet, przesun, wRoku, wydarzenia, type StanDrzewa, type Wybor } from './wydarzenia'
 
 const OD = '2026-12-25', DO = przesun(OD, 400)
@@ -118,7 +119,7 @@ test('zdania: forma męska i żeńska, bez płci – bez czasownika; lata tylko 
     assert.equal(z('m', 'rocznica_urodzin').zdanie, 'urodził się Józef Przykładowy')
     assert.equal(z('m', 'rocznica_smierci').tytul, 'Józef Przykładowy – 46. rocznica śmierci')
     assert.equal(z('m', 'rocznica_smierci').lata, '1906–1981')
-    assert.deepEqual([z('k', 'rocznica_smierci').zdanie, z('k', 'rocznica_smierci').lata], ['zmarła Maria Wzorcowa', 'ok. 1840–1912'])
+    assert.deepEqual([z('k', 'rocznica_smierci').zdanie, z('k', 'rocznica_smierci').lata], ['zmarła Maria Przykładowa z d. Wzorcowa', 'ok. 1840–1912'])
     assert.deepEqual([z('u', 'rocznica_urodzin').zdanie, z('u', 'rocznica_urodzin').lata], ['rocznica urodzin: Nn Testowe', null])
     assert.deepEqual([z('m', 'rocznica_slubu').zdanie, z('m', 'rocznica_slubu').lata], ['pobrali się Józef Przykładowy i Maria Wzorcowa', null])
     assert.ok(x.every((w) => !w.zdanie.endsWith('.')))
@@ -135,7 +136,69 @@ test('pokrewieństwo: stopnie i nazwy, pary, małżonkowie krewnych bez nazwy, o
     const q = stan([osoba('ja', 'A', 'T', 'M'), osoba('o', 'B', 'T', 'M'), osoba('m', 'C', 'T', 'K'), osoba('m2', 'D', 'T', 'K'), osoba('b', 'E', 'T', 'M'), osoba('w', 'F', 'T', 'M'), osoba('bm', 'G', 'T', 'K'), osoba('zb', 'H', 'T', 'K')],
         [rodzina('r1', 'o', 'm', ['ja']), rodzina('r2', 'o', 'm2', ['b']), rodzina('r3', undefined, 'bm', ['m', 'w']), rodzina('r4', 'b', 'zb')])
     const r = pokrewienstwa({ osoby: q.drzewo.osoby, relacje: q.relacje }, 'ja')
-    assert.deepEqual([r.get('b'), r.get('w'), r.get('zb')], [{ stopien: 2, nazwa: 'brat przyrodni', krewny: true }, { stopien: 3, nazwa: 'wuj', krewny: true }, { stopien: 3, nazwa: null, krewny: false }])
+    assert.deepEqual([r.get('b'), r.get('w'), r.get('zb')], [{ stopien: 2, nazwa: 'brat przyrodni', opis: 'brat przyrodni', krewny: true, krag: { krag: 'r0', malzonek: false } }, { stopien: 3, nazwa: 'wuj', opis: 'wuj', krewny: true, krag: { krag: 'r1', malzonek: false } }, { stopien: 3, nazwa: null, opis: 'żona brata przyrodniego', krewny: false, krag: { krag: 'r0', malzonek: true } }])
+})
+test('opis do panelu: dalsi krewni, małżonkowie i pary; do pliku kalendarza nie trafia', () => {
+    // ja ← ojciec ← dziadek ← pradziadek; siostra dziadka → syn → córka; brat ojca z żoną; wnuk mojego brata
+    const s = stan([osoba('ja', 'A', 'T', 'M'), osoba('o', 'B', 'T', 'M'), osoba('d', 'C', 'T', 'M'), osoba('p', 'D', 'T', 'M'), osoba('sd', 'E', 'T', 'K'), osoba('msd', 'F', 'T', 'M'), osoba('ssd', 'G', 'T', 'M'), osoba('csd', 'H', 'T', 'K', { ur: '1900-01-01', zm: '1950-02-02' }), osoba('st', 'I', 'T', 'M'), osoba('zst', 'J', 'T', 'K'), osoba('br', 'K', 'T', 'M'), osoba('bs', 'L', 'T', 'K'), osoba('wn', 'M', 'T', 'M'), osoba('u', 'N', 'T', 'U'), osoba('obcy', 'O', 'T', 'M')],
+        [rodzina('r1', 'o', undefined, ['ja', 'br']), rodzina('r2', 'd', undefined, ['o', 'st']), rodzina('r3', 'p', undefined, ['d', 'sd']), rodzina('r4', 'msd', 'sd', ['ssd', 'u']), rodzina('r5', 'ssd', undefined, ['csd']), rodzina('r6', 'st', 'zst'), rodzina('r7', 'br', undefined, ['bs']), rodzina('r8', undefined, 'bs', ['wn'])])
+    const p = pokrewienstwa({ osoby: s.drzewo.osoby, relacje: s.relacje }, 'ja')
+    assert.deepEqual(['ja', 'sd', 'msd', 'ssd', 'csd', 'zst', 'bs', 'wn', 'u', 'obcy'].map((x) => p.get(x)?.opis), ['ta osoba', 'siostra dziadka', 'mąż siostry dziadka', 'syn siostry dziadka', 'wnuczka siostry dziadka', 'żona stryja', 'bratanica', 'wnuk brata', 'spokrewnienie, stopień 5', undefined])
+    assert.deepEqual([opisPary(p.get('st'), p.get('zst')), opisPary(p.get('msd'), p.get('sd')), opisPary(p.get('obcy'), undefined)], ['stryj z żoną', 'siostra dziadka z mężem', null])
+    assert.deepEqual(['pradziadek', 'praprababcia', 'mąż kuzynki', 'siostra przyrodnia'].map(dopelniaczOpisu), ['pradziadka', 'praprababci', 'męża kuzynki', 'siostry przyrodniej'])
+    const w = L(s, wybor({ osoba: 'ja' })).find((x) => x.osoby[0] === 'csd')!
+    assert.deepEqual([w.ktoTo, w.pokrewienstwo], ['wnuczka siostry dziadka', null])
+    assert.ok(!zbudujPlik(s, U(), wybor({ osoba: 'ja' }), 'kartki', TERAZ, () => null).includes('wnuczka'))
+})
+test('nazwiska: żona z rodem i nazwiskiem męża, przy ślubie nazwisko rodowe', () => {
+    const s = stan([osoba('m', 'Jan', 'Nowak', 'M', { ur: '1900-01-01', zm: '1970-01-02' }), osoba('k', 'Anna', 'Kowalska', 'K', { ur: '1901-01-03', zm: '1971-01-04' })], [rodzina('r1', 'm', 'k', [], '1925-01-05')])
+    assert.deepEqual(L(s, wybor(), '2027-01-01', '2027-12-31').map((x) => x.zdanie), ['urodził się Jan Nowak', 'zmarł Jan Nowak', 'urodziła się Anna z Kowalskich Nowak', 'zmarła Anna z Kowalskich Nowak', 'pobrali się Jan Nowak i Anna Kowalska'])
+})
+test('wykluczanie pojedynczej rocznicy: tylko ona znika; ślub bez względu na kolejność osób; poprawka daty nie przywraca', () => {
+    const s = drzewoPrzykladowe(), ile = (w: Wybor) => L(s, w).map((x) => kluczRocznicy(x.rodzaj, x.osoby))
+    const k = ['rocznica_smierci:dziadek', kluczRocznicy('rocznica_slubu', ['babcia', 'dziadek'])], po = ile(wybor({ pominiete: k }))
+    assert.equal(k[1], 'rocznica_slubu:babcia+dziadek')
+    assert.ok(k.every((x) => ile(wybor()).includes(x) && !po.includes(x)) && po.includes('rocznica_urodzin:dziadek') && po.includes('rocznica_smierci:babcia'))
+    assert.deepEqual(poprawPominiete(['rocznica_smierci:jan-testowy-1900', 'rocznica_slubu:a+b', 'inne:a', 'rocznica_slubu:a+b+c', 'rocznica_slubu:', 'rocznica_smierci:../x', 5, 'rocznica_slubu:a+b']), ['rocznica_smierci:jan-testowy-1900', 'rocznica_slubu:a+b'])
+    // zapis bez pola (stara karta panelu) nie kasuje wykluczeń
+    const z = { rodzaje: {}, osoba: null, zakres: {}, zyjacy: [], dodane: [], wylaczone: [] }
+    assert.deepEqual([zastosujZmiane(U({ pominiete: k }), z, new Map(), '').pominiete, zastosujZmiane(U({ pominiete: k }), { ...z, pominiete: [] }, new Map(), '').pominiete], [k, []])
+})
+/** ja ← rodzice ← dziadek; brat dziadka z żoną, ich syn z żoną i wnuk; żona, jej matka i brat – wszyscy zmyśleni, żyją poza dziadkiem */
+const drzewoKregow = () => {
+    const o = (id: string, pl: 'M' | 'K', x = {}) => osoba(id, id, 'Testowy', pl, { ur: '1980-05-05', zyje: 'tak', ...x })
+    return stan([o('ja', 'M'), o('zona', 'K'), o('tesciowa', 'K'), o('szwagier', 'M'), o('ojciec', 'M'), o('dziadek', 'M', { ur: '1930-01-01', zm: '1990-01-01', zyje: 'nie' }), o('pradziadek', 'M', { ur: '1900-01-01', zm: '1960-01-01', zyje: 'nie' }), o('brat-dz', 'M'), o('zona-br', 'K'), o('syn-br', 'M'), o('synowa-br', 'K'), o('wnuk-br', 'M'), o('obcy', 'M')],
+        [rodzina('r1', 'ojciec', undefined, ['ja']), rodzina('r2', 'dziadek', undefined, ['ojciec']), rodzina('r3', 'pradziadek', undefined, ['dziadek', 'brat-dz']), rodzina('r4', 'brat-dz', 'zona-br', ['syn-br']), rodzina('r5', 'syn-br', 'synowa-br', ['wnuk-br']), rodzina('r6', 'ja', 'zona'), rodzina('r7', undefined, 'tesciowa', ['zona', 'szwagier'])])
+}
+test('kręgi: brat dziadka z żoną tak, ich dzieci i wnuki nie; odznaczanie, małżonkowie, wyłączenie kręgu', () => {
+    const s = drzewoKregow(), m = miejscaWKregach({ osoby: s.drzewo.osoby, relacje: s.relacje }, 'ja')
+    const zyja = new Set([...s.drzewo.osoby.keys()].filter((id) => !['dziadek', 'pradziadek'].includes(id)))
+    assert.deepEqual(Object.fromEntries([...m].map(([id, x]) => [id, x.krag + (x.malzonek ? '+' : '')])), { ja: 'ja', zona: 'malzonek', ojciec: 'p1', dziadek: 'p2', pradziadek: 'p3', 'brat-dz': 'r2', 'zona-br': 'r2+', 'syn-br': 'd2', 'synowa-br': 'd2+', 'wnuk-br': 'w2', tesciowa: 'tesciowie', szwagier: 'szwagrowie' })
+    assert.deepEqual([m.get('tesciowa')!.opis, m.get('szwagier')!.opis, m.get('zona-br')!.opis], ['matka żony', 'brat żony', 'żona brata dziadka'])
+    const pusto: Zaznaczenie = { zyjacy: [], kregiZyjacych: { wlaczone: [], malzonkowie: true, pomijani: [] } }
+    const a = przelaczKrag(pusto, 'r2', m, zyja)
+    assert.deepEqual(a.zyjacy.sort(), ['brat-dz', 'zona-br'])
+    // w kalendarzu są dokładnie zaznaczeni
+    assert.deepEqual(kogo(L(s, wybor({ osoba: 'ja', zyjacy: a.zyjacy })).filter((x) => x.rodzaj === 'urodziny')), ['brat-dz', 'zona-br'])
+    const bezZon = przelaczMalzonkow(a, m, zyja)
+    assert.deepEqual([bezZon.zyjacy, przelaczMalzonkow(bezZon, m, zyja).zyjacy.sort()], [['brat-dz'], ['brat-dz', 'zona-br']])
+    assert.deepEqual(przelaczKrag(a, 'r2', m, zyja).zyjacy, [])
+    // odznaczona osoba jest pomijana, krąg zostaje, panel o nią nie pyta; ponowne zaznaczenie zdejmuje pominięcie
+    const o = odznacz(a, ['zona-br'], m)
+    assert.deepEqual([o.zyjacy, o.kregiZyjacych.wlaczone, o.kregiZyjacych.pomijani, nowiWKregach(o, m, zyja)], [['brat-dz'], ['r2'], ['zona-br'], []])
+    assert.deepEqual(zaznacz(o, ['zona-br']).kregiZyjacych.pomijani, [])
+    assert.deepEqual(poprawKregi(['r2', 'r9', 5, 'r2', 'p1']), ['r2', 'p1'])
+})
+test('kręgi: ktoś nowy w drzewie nie trafia do kalendarza sam – panel o niego pyta', () => {
+    const s = drzewoKregow(), m = () => miejscaWKregach({ osoby: s.drzewo.osoby, relacje: s.relacje }, 'ja'), a = przelaczKrag({ zyjacy: [], kregiZyjacych: { wlaczone: [], malzonkowie: true, pomijani: [] } }, 'r2', m(), new Set(['brat-dz', 'zona-br']))
+    const n = stan([...s.drzewo.osoby.values(), osoba('siostra-dz', 'Nowa', 'Testowa', 'K', { ur: '1940-03-03', zyje: 'tak' })], [...s.drzewo.rodziny.values()].map((f) => (f.id === 'r3' ? { ...f, dzieci: [...f.dzieci, 'siostra-dz'] } : f)))
+    const mn = miejscaWKregach({ osoby: n.drzewo.osoby, relacje: n.relacje }, 'ja')
+    assert.deepEqual(nowiWKregach(a, mn, new Set(['brat-dz', 'zona-br', 'siostra-dz'])), ['siostra-dz'])
+    assert.ok(!kogo(L(n, wybor({ osoba: 'ja', zyjacy: a.zyjacy }))).includes('siostra-dz'))
+})
+test('kręgi zmarłych jako zakres: działają od razu, bez wskazanej osoby – nikt; żyjący z kręgu dalej niewidoczni', () => {
+    const s = drzewoKregow(), k = (kregi: string[], osobaOd: string | null = 'ja') => kogo(L(s, wybor({ osoba: osobaOd, zakres: zakres({ tryb: 'kregi', kregi }) })))
+    assert.deepEqual([k(['p2']), k(['p2', 'p3', 'r2', 'd2']), k(['r2']), k([]), k(['p2'], null)], [['dziadek'], ['dziadek', 'pradziadek'], [], [], []])
 })
 test('kolejność: najpierw okrągłe, potem bliższe pokrewieństwo; numery 1…n bez powtórzeń, osobno w każdym kalendarzu', () => {
     assert.deepEqual([1, 10, 25, 40, 75, 100, 119, 125].map(okragla), [false, true, true, true, true, true, false, true])
