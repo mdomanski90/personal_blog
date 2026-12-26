@@ -51,14 +51,17 @@ function Wybor({ etykieta, zazn, zmien }: { etykieta: string; zazn: boolean; zmi
     return <label className="pn-wybor"><input type="checkbox" checked={zazn} onChange={(e) => zmien(e.target.checked)} />{etykieta}</label>
 }
 
+const dzienSlownie = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+
+/** Oba kalendarze razem: właściciela interesuje, ile rocznic wypadnie najwięcej jednego dnia. */
 function Liczby({ p }: { p: Podglad }) {
+    const l = p.liczby, inne = l.dniNajwiecej.length - 1
     return (
-        <div className="pn-tabela-ramka" tabIndex={0} role="region" aria-label="liczby na najbliższy rok">
-            <table className="pn-tabela">
-                <thead><tr><th scope="col">najbliższe 365 dni</th><th scope="col">wydarzeń</th><th scope="col">średnio na dzień</th><th scope="col">najwięcej w dniu</th><th scope="col">dni pustych</th></tr></thead>
-                <tbody>{KALENDARZY.map((k) => { const l = p.liczby[k]; return <tr key={k}><th scope="row">{KALENDARZE[k].nazwa}</th><td>{l.wydarzen}</td><td>{l.srednio.toLocaleString('pl-PL', { minimumFractionDigits: 2 })}</td><td>{l.najwiecej}</td><td>{l.dniPustych}</td></tr> })}</tbody>
-            </table>
-        </div>
+        <dl className="kr-liczby">
+            <div><dt>najwięcej jednego dnia</dt><dd><b>{l.najwiecej}</b>{l.najwiecej > 0 && <span className="pn-maly">{dzienSlownie(l.dniNajwiecej[0])}{inne > 0 && ` i ${forma(inne, ['inny dzień', 'inne dni', 'innych dni'])}`}</span>}</dd></div>
+            <div><dt>rocznic w roku</dt><dd><b>{l.wydarzen}</b><span className="pn-maly">zmarli {p.wydarzen.kartki} · żyjący {p.wydarzen.zyjacy}</span></dd></div>
+            <div><dt>dni bez rocznicy</dt><dd><b>{l.dniPustych}</b><span className="pn-maly">z {l.dni}</span></dd></div>
+        </dl>
     )
 }
 
@@ -183,6 +186,11 @@ export default function KalendarzRocznic() {
     const zazn = (f: (x: Zaznaczenie) => Zaznaczenie) => zmien(f({ zyjacy: szkic.zyjacy, kregiZyjacych: szkic.kregiZyjacych }))
     const nowi = szkic.osoba && !liczy ? nowiWKregach(szkic, miejsca, zyja) : []
     const nazwyZyjacych = new Map(cele.zyjacy.map((c) => [c.id, c]))
+    // zmarli objęci wyborem: × przenosi osobę do „nie pokazuj nigdy”
+    const objeci = (podglad?.zmarli ?? []).filter((x) => !szkic.wylaczone.includes(x.id))
+    const nazwyObjetych = new Map(cele.zmarli.map((c) => [c.id, c]))
+    for (const x of objeci) { const c = nazwyObjetych.get(x.id); if (c && !x.rocznic) nazwyObjetych.set(x.id, { ...c, dopisek: [c.dopisek, 'bez rocznicy'].filter(Boolean).join(' · ') }) }
+    const bezRocznicy = objeci.filter((x) => !x.rocznic).length
     const z = szkic.zakres, brakOsoby = ((z.tryb === 'krewni' || z.tryb === 'kregi') && !szkic.osoba) || (z.tryb === 'galaz' && !z.przodek)
 
     return (
@@ -257,6 +265,14 @@ export default function KalendarzRocznic() {
                             </div>
                             {z.tryb === 'krewni' && <Wybor etykieta="także rodzeństwo przodków i ich rodziny" zazn={z.boczni} zmien={(boczni) => zmienZakres({ boczni })} />}
                             {(z.tryb === 'krewni' || z.tryb === 'galaz') && <Wybor etykieta="także małżonkowie tych osób" zazn={z.malzonkowie} zmien={(malzonkowie) => zmienZakres({ malzonkowie })} />}
+                            {podglad && !brakOsoby && <div className="pn-pole">
+                                <span>{`objęci wyborem · ${objeci.length}`}</span>
+                                {objeci.length > 0 ? <details className="kr-zaznaczeni" key={z.tryb} open={objeci.length <= 12}>
+                                    <summary>lista osób – × wyklucza jedną osobę</summary>
+                                    <Pastylki wybrane={objeci.map((x) => x.id)} nazwy={nazwyObjetych} usun={(id) => zmien({ dodane: szkic.dodane.filter((x) => x !== id), wylaczone: [...szkic.wylaczone, id] })} />
+                                </details> : <span className="pn-maly">Ten wybór nie obejmuje nikogo.</span>}
+                                {bezRocznicy > 0 && <span className="pn-maly">Bez rocznicy: {bezRocznicy} – zwykle brakuje daty z dokładnym dniem.</span>}
+                            </div>}
                             {lista('dodaj mimo zakresu', 'dodane', cele.zmarli)}
                             {lista('nie pokazuj nigdy', 'wylaczone', cele.wszyscy)}
                         </div>

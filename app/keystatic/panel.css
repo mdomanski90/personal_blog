@@ -878,6 +878,10 @@ button.pn-szukaj { background: var(--pn-pole); border-color: var(--pn-linia); }
 /* kalendarz rocznic (26.12): pole wyboru osób z warsztatu wewnątrz zwykłej karty – style .wa bez układu pełnoekranowego */
 .wa.wa-w-karcie { display: contents; }
 /* przegląd: własna siatka zamiast .pn-wiersz – tam wiersze o stałej wysokości ściskały się i nazwiska na siebie nachodziły (błąd 26.12) */
+.kr-liczby { display: flex; flex-wrap: wrap; gap: 10px 36px; margin: 4px 0 2px; }
+.kr-liczby dt { color: var(--pn-szary); font-size: 12.5px; }
+.kr-liczby dd { display: flex; align-items: baseline; gap: 8px; margin: 0; }
+.kr-liczby b { font-size: 22px; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .kr-narz { align-items: center; }
 .kr-lista { max-height: 70vh; overflow: auto; border: 1px solid var(--pn-linia); border-radius: 8px; background: var(--pn-pole); }
 .kr-pusto { padding: 0 14px; }

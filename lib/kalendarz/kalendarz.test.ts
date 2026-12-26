@@ -10,7 +10,7 @@ import { nowiWKregach, odznacz, poprawKregi, przelaczKrag, przelaczMalzonkow, za
 import { dopelniaczOpisu, miejscaWKregach, nazwaPary, opisPary, pokrewienstwa } from './pokrewienstwo'
 import { drzewoPrzykladowe, osoba, rodzina, stan, wybor } from './proba'
 import { domyslne, kluczRocznicy, odczytajUstawienia, poprawPominiete, type UstawieniaKalendarza } from './ustawienia'
-import { dzisWPolsce, okragla, pelnyDzien, policz, priorytet, przesun, wRoku, wydarzenia, type StanDrzewa, type Wybor } from './wydarzenia'
+import { dzisWPolsce, okragla, pelnyDzien, policz, priorytet, przesun, wRoku, wydarzenia, zmarliWWyborze, type StanDrzewa, type Wybor } from './wydarzenia'
 
 const OD = '2026-12-25', DO = przesun(OD, 400)
 const L = (s: StanDrzewa, w: Wybor, od = OD, dO = DO) => wydarzenia(s, w, od, dO, 2026)
@@ -200,6 +200,15 @@ test('kręgi zmarłych jako zakres: działają od razu, bez wskazanej osoby – 
     const s = drzewoKregow(), k = (kregi: string[], osobaOd: string | null = 'ja') => kogo(L(s, wybor({ osoba: osobaOd, zakres: zakres({ tryb: 'kregi', kregi }) })))
     assert.deepEqual([k(['p2']), k(['p2', 'p3', 'r2', 'd2']), k(['r2']), k([]), k(['p2'], null)], [['dziadek'], ['dziadek', 'pradziadek'], [], [], []])
 })
+test('lista zmarłych objętych wyborem: także bez pełnej daty; bez żyjących, wyłączonych i „tylko ja”, dopóki nie dodano z nazwiska', () => {
+    const s = drzewoKregow(), o = (id: string, x = {}) => osoba(id, id, 'Testowy', 'M', { ur: '1900', zm: '1950', zyje: 'nie', ...x })
+    const n = stan([...s.drzewo.osoby.values(), o('bez-dnia'), o('tylko-ja', { w: 'ja' })], [...s.drzewo.rodziny.values()])
+    const L = (x: Parameters<typeof wybor>[0]) => [...zmarliWWyborze(n, wybor(x), 2026)].sort()
+    assert.ok(L({ osoba: 'ja', zakres: zakres({ tryb: 'cale' }) }).includes('bez-dnia'))
+    for (const id of ['ja', 'brat-dz', 'tylko-ja']) assert.ok(!L({ osoba: 'ja', zakres: zakres({ tryb: 'cale' }) }).includes(id), id)
+    assert.deepEqual(L({ osoba: 'ja', zakres: zakres({ tryb: 'kregi', kregi: ['p2', 'r2'] }) }), ['dziadek'])
+    assert.deepEqual(L({ osoba: 'ja', zakres: zakres({ tryb: 'kregi', kregi: ['p2'] }), dodane: ['tylko-ja'], wylaczone: ['dziadek'] }), ['tylko-ja'])
+})
 test('kolejność: najpierw okrągłe, potem bliższe pokrewieństwo; numery 1…n bez powtórzeń, osobno w każdym kalendarzu', () => {
     assert.deepEqual([1, 10, 25, 40, 75, 100, 119, 125].map(okragla), [false, true, true, true, true, true, false, true])
     assert.deepEqual([[true, 2], [true, 3], [true, 6], [true, 7], [true, 99], [false, 1], [false, 4], [false, 5], [false, 9], [false, 99]].map(([o, st]) => priorytet(o as boolean, st as number)), [1, 2, 3, 4, 4, 5, 6, 7, 8, 9])
@@ -208,8 +217,8 @@ test('kolejność: najpierw okrągłe, potem bliższe pokrewieństwo; numery 1�
     assert.deepEqual(x.filter((w) => w.kalendarz === 'zyjacy').map((w) => [w.kolejnosc, w.osoby[0]]), [[1, 'siostra']])
 })
 test('liczby: wydarzenia, średnia, najwięcej w dniu, dni puste', () => {
-    assert.deepEqual(policz([{ dnia: '2027-01-01' }, { dnia: '2027-01-01' }, { dnia: '2027-01-03' }, { dnia: '2027-02-01' }], '2027-01-01', 10), { wydarzen: 3, srednio: 0.3, najwiecej: 2, dniPustych: 8, dni: 10 })
-    assert.deepEqual(policz([], '2027-01-01', 30), { wydarzen: 0, srednio: 0, najwiecej: 0, dniPustych: 30, dni: 30 })
+    assert.deepEqual(policz([{ dnia: '2027-01-01' }, { dnia: '2027-01-01' }, { dnia: '2027-01-03' }, { dnia: '2027-02-01' }], '2027-01-01', 10), { wydarzen: 3, srednio: 0.3, najwiecej: 2, dniNajwiecej: ['2027-01-01'], dniPustych: 8, dni: 10 })
+    assert.deepEqual(policz([], '2027-01-01', 30), { wydarzen: 0, srednio: 0, najwiecej: 0, dniNajwiecej: [], dniPustych: 30, dni: 30 })
 })
 
 // ---------- plik ----------

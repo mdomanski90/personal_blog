@@ -93,11 +93,18 @@ export function osobyZakresu(s: StanDrzewa, z: Zakres, ja: string | null): Set<s
 // ---------- wybór ----------
 const maNazwe = (o: Osoba) => !!`${o.imiona}${o.nazwisko}`.trim()
 
+/** Zmarły, którego wolno pokazać: nie wyłączony; „tylko ja” – dopiero po ręcznym dodaniu. */
+const zmarlyDozwolony = (s: StanDrzewa, w: Wybor, id: string) => !w.wylaczone.has(id) && (s.widocznosc(id) !== 'ja' || w.dodane.has(id))
+
+/** Zmarli objęci wyborem (zakres, dodani, bez wyłączonych) – także ci bez pełnej daty, których rocznicy nie będzie. */
+export function zmarliWWyborze(s: StanDrzewa, w: Wybor, rokTeraz: number, zakres = osobyZakresu(s, w.zakres, w.osoba)): Set<string> {
+    return new Set([...s.drzewo.osoby.values()].filter((o) => maNazwe(o) && !czyZyje(o, s.lata.get(o.id), rokTeraz) && zmarlyDozwolony(s, w, o.id) && (zakres.has(o.id) || w.dodane.has(o.id))).map((o) => o.id))
+}
+
 export function rocznice(s: StanDrzewa, w: Wybor, rokTeraz: number): Rocznica[] {
     const zyje = (id: string) => czyZyje(s.drzewo.osoby.get(id)!, s.lata.get(id), rokTeraz)
     const zakres = osobyZakresu(s, w.zakres, w.osoba)
-    /** zmarły, którego wolno pokazać: nie wyłączony; „tylko ja” – dopiero po ręcznym dodaniu */
-    const zmarlyDozwolony = (id: string) => !w.wylaczone.has(id) && (s.widocznosc(id) !== 'ja' || w.dodane.has(id))
+    const zmarli = zmarliWWyborze(s, w, rokTeraz, zakres)
     const zyjacyDozwolony = (id: string) => !w.wylaczone.has(id) && w.zyjacy.has(id)
     const wyn: Rocznica[] = []
     for (const o of s.drzewo.osoby.values()) {
@@ -107,7 +114,7 @@ export function rocznice(s: StanDrzewa, w: Wybor, rokTeraz: number): Rocznica[] 
             if (w.rodzaje.urodziny.wl && d && zyjacyDozwolony(o.id)) wyn.push({ rodzaj: 'urodziny', kalendarz: 'zyjacy', data: d, osoby: [o.id] })
             continue
         }
-        if (!zmarlyDozwolony(o.id) || !(zakres.has(o.id) || w.dodane.has(o.id))) continue
+        if (!zmarli.has(o.id)) continue
         for (const [rodzaj, zd] of [['rocznica_urodzin', 'urodzenie'], ['rocznica_smierci', 'zgon']] as const) {
             const d = w.rodzaje[rodzaj].wl ? pelnyDzien(zdarzenie(o, zd)) : null
             if (d) wyn.push({ rodzaj, kalendarz: 'kartki', data: d, osoby: [o.id] })
@@ -116,7 +123,7 @@ export function rocznice(s: StanDrzewa, w: Wybor, rokTeraz: number): Rocznica[] 
     if (w.rodzaje.rocznica_slubu.wl) for (const f of s.drzewo.rodziny.values()) {
         const para = malzonkowie(s, f), d = pelnyDzien(zdarzenie(f, 'slub'))
         if (!para || !d || f.zdarzenia.some((z) => z.rodzaj === 'rozwod')) continue
-        if (!para.every((x) => (zyje(x) ? zyjacyDozwolony(x) : zmarlyDozwolony(x)))) continue
+        if (!para.every((x) => (zyje(x) ? zyjacyDozwolony(x) : zmarlyDozwolony(s, w, x)))) continue
         const zywi = para.some(zyje)
         // para zmarłych – według zakresu; z żyjącym – o obecności decyduje samo zaznaczenie
         if (!zywi && !para.some((x) => zakres.has(x) || w.dodane.has(x))) continue
@@ -210,10 +217,11 @@ export function wydarzenia(s: StanDrzewa, w: Wybor, od: string, doDnia: string, 
 }
 
 // ---------- liczby ----------
-export interface LiczbyKalendarza { wydarzen: number; srednio: number; najwiecej: number; dniPustych: number; dni: number }
+export interface LiczbyKalendarza { wydarzen: number; srednio: number; najwiecej: number; /** dni z największą liczbą, po kolei */ dniNajwiecej: string[]; dniPustych: number; dni: number }
 export function policz(L: { dnia: string }[], od: string, dni: number): LiczbyKalendarza {
     const m = new Map<string, number>(), koniec = przesun(od, dni - 1)
     let n = 0
     for (const x of L) if (x.dnia >= od && x.dnia <= koniec) { m.set(x.dnia, (m.get(x.dnia) ?? 0) + 1); n++ }
-    return { wydarzen: n, srednio: Math.round((n / dni) * 100) / 100, najwiecej: Math.max(0, ...m.values()), dniPustych: dni - m.size, dni }
+    const najwiecej = Math.max(0, ...m.values())
+    return { wydarzen: n, srednio: Math.round((n / dni) * 100) / 100, najwiecej, dniNajwiecej: [...m].filter(([, ile]) => ile === najwiecej).map(([d]) => d).sort(), dniPustych: dni - m.size, dni }
 }
