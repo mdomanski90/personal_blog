@@ -10,7 +10,7 @@ import { zdarzenie, type Osoba } from '../osoby/model'
 import { ADRES_STRONY } from '../strona'
 import { normalizuj } from '../tekst'
 import { plikIcs } from './ics'
-import { domyslne, idOsoby, jestKalendarzem, KALENDARZE, odczytajUstawienia, poprawRodzaje, poprawZakres, type Kalendarz, type UstawieniaKalendarza, type Wskazanie } from './ustawienia'
+import { domyslne, idOsoby, jestKalendarzem, KALENDARZE, odczytajUstawienia, poprawKregiZyjacych, poprawPominiete, poprawRodzaje, poprawZakres, type Kalendarz, type UstawieniaKalendarza, type Wskazanie } from './ustawienia'
 import { dzisWPolsce, DNI_NAPRZOD, DNI_WSTECZ, przesun, wydarzenia, type StanDrzewa, type Wybor, type Wydarzenie } from './wydarzenia'
 
 const plikUstawien = (korzen = process.cwd()) => path.join(/*turbopackIgnore: true*/ korzen, 'content', '_panel', 'kalendarz.json')
@@ -53,12 +53,15 @@ const sladDrzewa = async () => (await sladImportu())?.data ?? ''
 /** Wybór do obliczeń. Wstrzymane wskazania żyjących i dodanych nie działają; wyłączeni pozostają wyłączeni także przy wątpliwości. */
 export function wyborZ(u: UstawieniaKalendarza, osoby: ReadonlyMap<string, Osoba>, slad: string): Wybor {
     const pewne = (L: Wskazanie[]) => new Set(L.filter((w) => wskazaniePewne(w, osoby.get(w.id), u.klucz, slad)).map((w) => w.id))
-    return { rodzaje: u.rodzaje, osoba: u.osoba, zakres: u.zakres, zyjacy: pewne(u.zyjacy), dodane: pewne(u.dodane), wylaczone: new Set(u.wylaczone.map((w) => w.id)) }
+    return { rodzaje: u.rodzaje, osoba: u.osoba, zakres: u.zakres, zyjacy: pewne(u.zyjacy), dodane: pewne(u.dodane), wylaczone: new Set(u.wylaczone.map((w) => w.id)), pominiete: new Set(u.pominiete) }
 }
 
 export interface ZmianaUstawien {
     rodzaje: unknown; osoba: unknown; zakres: unknown
     zyjacy: unknown; dodane: unknown; wylaczone: unknown
+    /** brak pola (karta panelu otwarta przed aktualizacją) – wykluczenia zostają bez zmian */
+    pominiete?: unknown
+    kregiZyjacych?: unknown
     /** wskazania wstrzymane po imporcie, które właściciel potwierdził w panelu */
     potwierdzone?: unknown
 }
@@ -75,6 +78,8 @@ export function zastosujZmiane(stare: UstawieniaKalendarza, z: ZmianaUstawien, o
     return {
         ...stare, klucz, rodzaje: poprawRodzaje(z.rodzaje), osoba: idOsoby(z.osoba), zakres: poprawZakres(z.zakres),
         zyjacy: wskaz(z.zyjacy, stare.zyjacy), dodane: wskaz(z.dodane, stare.dodane), wylaczone: wskaz(z.wylaczone, stare.wylaczone),
+        pominiete: z.pominiete === undefined ? stare.pominiete : poprawPominiete(z.pominiete),
+        kregiZyjacych: z.kregiZyjacych === undefined ? stare.kregiZyjacych : poprawKregiZyjacych(z.kregiZyjacych),
     }
 }
 

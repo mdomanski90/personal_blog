@@ -8,12 +8,14 @@ import { parsujEdtf } from '../edtf'
 import { czyZyje, zdarzenie, type Osoba, type Rodzina, type Zdarzenie } from '../osoby/model'
 import type { StanOsob } from '../osoby/dane'
 import { formaPoLiczbie } from '../tekst'
-import { malzonkowieOsoby, nazwaPary, pokrewienstwa, potomkowie, przodkowie, type Pokrewienstwo } from './pokrewienstwo'
-import type { Kalendarz, RodzajRocznicy, UstawieniaKalendarza, Zakres } from './ustawienia'
+import { wKregach } from './kregi'
+import { malzonkowieOsoby, miejscaWKregach, nazwaPary, opisPary, pokrewienstwa, potomkowie, przodkowie, rodzinaMalzonka, type Pokrewienstwo } from './pokrewienstwo'
+import { nazwaZRodem } from '../osoby/nazwisko-zony'
+import { kluczRocznicy, type Kalendarz, type RodzajRocznicy, type UstawieniaKalendarza, type Zakres } from './ustawienia'
 
 export type StanDrzewa = Pick<StanOsob, 'drzewo' | 'relacje' | 'lata'> & { widocznosc: (id: string) => 'publiczne' | 'bliscy' | 'ja' }
 /** To, czego potrzebuje wybór – wskazania osób już sprawdzone (bez wstrzymanych po imporcie). */
-export type Wybor = Pick<UstawieniaKalendarza, 'rodzaje' | 'osoba' | 'zakres'> & { dodane: ReadonlySet<string>; wylaczone: ReadonlySet<string>; zyjacy: ReadonlySet<string> }
+export type Wybor = Pick<UstawieniaKalendarza, 'rodzaje' | 'osoba' | 'zakres'> & { dodane: ReadonlySet<string>; wylaczone: ReadonlySet<string>; zyjacy: ReadonlySet<string>; pominiete: ReadonlySet<string> }
 
 export interface Dzien { rok: number; miesiac: number; dzien: number }
 
@@ -38,6 +40,8 @@ export interface Wydarzenie extends Rocznica {
     zdanie: string
     lata: string | null
     pokrewienstwo: string | null
+    /** kim jest dla osoby odniesienia – pełniejszy opis tylko do panelu, nie trafia do pliku */
+    ktoTo: string | null
 }
 
 export const DNI_WSTECZ = 1
@@ -77,7 +81,8 @@ export function osobyZakresu(s: StanDrzewa, z: Zakres, ja: string | null): Set<s
         for (const x of gora.keys()) wyn.add(x)
         for (const x of z.boczni ? gora.keys() : [ja]) for (const p of potomkowie(d, x).keys()) wyn.add(p)
     } else if (z.tryb === 'galaz' && z.przodek && d.osoby.has(z.przodek)) wyn = new Set(potomkowie(d, z.przodek, ile).keys())
-    if (z.malzonkowie && z.tryb !== 'cale') for (const x of [...wyn]) for (const m of malzonkowieOsoby(d, x)) wyn.add(m)
+    else if (z.tryb === 'kregi' && ja) { for (const [id, m] of miejscaWKregach(d, ja)) if (wKregach(m, z.kregi, z.malzonkowie)) wyn.add(id) }
+    if (z.malzonkowie && z.tryb !== 'cale' && z.tryb !== 'kregi') for (const x of [...wyn]) for (const m of malzonkowieOsoby(d, x)) wyn.add(m)
     if (z.urodzeniOd != null || z.urodzeniDo != null) for (const x of [...wyn]) {
         const r = s.lata.get(x)
         if (r == null || (z.urodzeniOd != null && r < z.urodzeniOd) || (z.urodzeniDo != null && r > z.urodzeniDo)) wyn.delete(x)
@@ -117,7 +122,7 @@ export function rocznice(s: StanDrzewa, w: Wybor, rokTeraz: number): Rocznica[] 
         if (!zywi && !para.some((x) => zakres.has(x) || w.dodane.has(x))) continue
         wyn.push({ rodzaj: 'rocznica_slubu', kalendarz: zywi ? 'zyjacy' : 'kartki', data: d, osoby: para })
     }
-    return wyn
+    return w.pominiete.size ? wyn.filter((r) => !w.pominiete.has(kluczRocznicy(r.rodzaj, r.osoby))) : wyn
 }
 
 function malzonkowie(s: StanDrzewa, f: Rodzina): string[] | null {
@@ -128,6 +133,12 @@ function malzonkowie(s: StanDrzewa, f: Rodzina): string[] | null {
 // ---------- teksty ----------
 const jednaLinia = (t: string) => t.replace(/\s+/g, ' ').trim()
 export const nazwa = (o: Osoba) => jednaLinia(`${o.imiona} ${o.nazwisko}`)
+
+/** Przy ślubie panna młoda ma jeszcze swoje nazwisko; w pozostałych rocznicach żona – z rodem i nazwiskiem męża. */
+export function nazwyRocznicy(s: Pick<StanDrzewa, 'drzewo' | 'relacje'>, ids: readonly string[]): string[] {
+    const osoby = ids.map((id) => s.drzewo.osoby.get(id)!)
+    return osoby.length > 1 ? osoby.map(nazwa) : osoby.map((o) => nazwaZRodem(s, o))
+}
 
 /** Lata życia zmarłego, gdy znane są oba: „1906–1981”, „ok. 1840–1912”; inaczej null. Te same zdarzenia co na karcie osoby. */
 export function lataZmarlego(o: Osoba): string | null {
@@ -142,8 +153,9 @@ export function lataZmarlego(o: Osoba): string | null {
 
 const lat = (n: number) => `${n} ${formaPoLiczbie(n, ['rok', 'lata', 'lat'])}`
 
-export function teksty(r: Rocznica, ile: number, osoby: Osoba[]): { tytul: string; zdanie: string } {
-    const [o] = osoby, kto = osoby.map(nazwa).join(' i ')
+/** `nazwy` – jak w pliku: żona „Anna z Kowalskich Nowaczuk”, a przy ślubie oboje pod nazwiskami rodowymi (nazwyRocznicy). */
+export function teksty(r: Rocznica, ile: number, osoby: Osoba[], nazwy: string[]): { tytul: string; zdanie: string } {
+    const [o] = osoby, kto = nazwy.join(' i ')
     // płeć niepodana – zdanie bez czasownika zamiast zgadywania formy
     const czasownik = (m: string, k: string, bez: string) => (o.plec === 'M' ? `${m} ${kto}` : o.plec === 'K' ? `${k} ${kto}` : `${bez}: ${kto}`)
     switch (r.rodzaj) {
@@ -167,6 +179,7 @@ export function priorytet(czyOkragla: boolean, stopien: number): number {
 /** Wydarzenia od `od` do `doDnia` włącznie (RRRR-MM-DD), dzień po dniu, w dniu według kolejności. Oba kalendarze naraz. */
 export function wydarzenia(s: StanDrzewa, w: Wybor, od: string, doDnia: string, rokTeraz: number): Wydarzenie[] {
     const pokr: Map<string, Pokrewienstwo> = w.osoba ? pokrewienstwa({ osoby: s.drzewo.osoby, relacje: s.relacje }, w.osoba) : new Map()
+    const poMalzonku = w.osoba ? rodzinaMalzonka({ osoby: s.drzewo.osoby, relacje: s.relacje }, w.osoba, pokr) : new Map<string, { opis: string }>()
     const wyn: (Wydarzenie & { klucz: (number | string)[] })[] = []
     for (const r of rocznice(s, w, rokTeraz)) {
         const osoby = r.osoby.map((id) => s.drzewo.osoby.get(id)!)
@@ -178,9 +191,10 @@ export function wydarzenia(s: StanDrzewa, w: Wybor, od: string, doDnia: string, 
             if (w.rodzaje[r.rodzaj].okragle && !okr) continue
             const p = priorytet(okr, stopien)
             wyn.push({
-                ...r, dnia, lat: ile, okragla: okr, priorytet: p, kolejnosc: 0, ...teksty(r, ile, osoby),
+                ...r, dnia, lat: ile, okragla: okr, priorytet: p, kolejnosc: 0, ...teksty(r, ile, osoby, nazwyRocznicy(s, r.osoby)),
                 lata: r.osoby.length === 1 && r.rodzaj !== 'urodziny' ? lataZmarlego(osoby[0]) : null,
                 pokrewienstwo: r.osoby.length === 1 ? pokr.get(r.osoby[0])?.nazwa ?? null : nazwaPary(pokr.get(r.osoby[0]), pokr.get(r.osoby[1])),
+                ktoTo: (r.osoby.length === 1 ? pokr.get(r.osoby[0])?.opis : opisPary(pokr.get(r.osoby[0]), pokr.get(r.osoby[1]))) ?? (r.osoby.map((id) => poMalzonku.get(id)?.opis).filter(Boolean).join(' i ') || null),
                 klucz: [p, stopien, KOLEJ_RODZAJU[r.rodzaj], -ile, r.osoby.join('+')],
             })
         }

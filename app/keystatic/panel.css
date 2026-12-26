@@ -877,8 +877,33 @@ button.pn-szukaj { background: var(--pn-pole); border-color: var(--pn-linia); }
 }
 /* kalendarz rocznic (26.12): pole wyboru osób z warsztatu wewnątrz zwykłej karty – style .wa bez układu pełnoekranowego */
 .wa.wa-w-karcie { display: contents; }
-.pn .kr-dni { max-height: 420px; }
-.kr-dzien { align-items: flex-start; flex-direction: column; }
-.kr-dzien ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
-.kr-dzien .pn-tag { margin-left: 8px; }
+/* przegląd: własna siatka zamiast .pn-wiersz – tam wiersze o stałej wysokości ściskały się i nazwiska na siebie nachodziły (błąd 26.12) */
+.kr-narz { align-items: center; }
+.kr-lista { max-height: 70vh; overflow: auto; border: 1px solid var(--pn-linia); border-radius: 8px; background: var(--pn-pole); }
+.kr-pusto { padding: 0 14px; }
+.kr-miesiac { position: sticky; top: 0; z-index: 1; margin: 0; padding: 8px 14px; font-size: 13px; background: var(--pn-karta); border-bottom: 1px solid var(--pn-linia); }
+.kr-dzien { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 0 16px; padding: 4px 14px; border-bottom: 1px solid var(--pn-linia2); }
+.kr-data { display: flex; flex-direction: column; padding: 8px 0; line-height: 1.4; }
+.kr-dzien ul { margin: 0; padding: 0; list-style: none; }
+.kr-wiersz { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; padding: 8px 0; }
+.kr-wiersz + .kr-wiersz { border-top: 1px solid var(--pn-linia2); }
+.kr-kto { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 260px; line-height: 1.4; }
+.kr-kto .pn-tag { margin-left: 8px; }
+.kr-wybor { flex-wrap: wrap; }
+@media (max-width: 640px) { .kr-dzien { grid-template-columns: minmax(0, 1fr); } .kr-data { flex-direction: row; gap: 8px; align-items: baseline; padding-bottom: 0; } }
 .kr-adres { align-items: center; padding: 12px; gap: 10px; }
+/* kręgi pokrewieństwa (26.12): włączony krąg ma ptaszek i obwódkę, nie sam kolor */
+.kr-kregi { display: flex; flex-direction: column; }
+.kr-kregi-wiersz { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 12px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--pn-linia2); }
+.kr-kregi-nazwa { font-weight: 600; }
+.kr-kregi-wiersz .pn-rzad { flex-wrap: wrap; gap: 6px; }
+.kr-kregi > .pn-wybor { padding-top: 10px; }
+.kr-krag { display: inline-flex; align-items: baseline; gap: 5px; min-height: 32px; padding: 6px 11px; border: 1px solid var(--pn-linia); border-radius: 16px; background: var(--pn-pole); color: var(--pn-tekst); font: inherit; line-height: 1.3; cursor: pointer; }
+.kr-krag:hover:not(:disabled) { background: var(--pn-hover); }
+.kr-krag[aria-pressed=true] { border-color: var(--pn-wyp); background: color-mix(in srgb, var(--pn-wyp) 12%, var(--pn-pole)); font-weight: 600; }
+.kr-krag[aria-pressed=true] .pn-maly { color: var(--pn-tekst); }
+.kr-krag:disabled { cursor: default; opacity: .55; }
+.kr-ptaszek:empty { display: none; }
+.kr-kom:empty { margin: 0; }
+.kr-zaznaczeni summary { cursor: pointer; padding: 4px 0 8px; }
+@media (max-width: 640px) { .kr-kregi-wiersz { grid-template-columns: minmax(0, 1fr); } .kr-krag { min-height: 44px; align-items: center; } }

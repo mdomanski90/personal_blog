@@ -12,7 +12,8 @@ import type { UzycieMaterialu } from '@/lib/panel/uzyty-w'
 const OpisMarkdoc = dynamic(() => import('./OpisMarkdoc'), { ssr: false, loading: () => <span className="pn-maly">wczytuję edytor…</span> })
 
 /** `nr` – numer katalogowy osoby („OS-…”): dawniej wpisywany zamiast identyfikatora */
-export type Cel = { id: string; nazwa: string; rodzaj: string; dopisek?: string; nr?: string }
+/** `szukaj` – tekst tylko do wyszukiwania (np. nazwisko z drzewa, gdy pokazane jest nazwisko po mężu) */
+export type Cel = { id: string; nazwa: string; rodzaj: string; dopisek?: string; nr?: string; szukaj?: string }
 export type Zmien = (f: (d: EdytowanyMaterial) => EdytowanyMaterial, pole?: string) => void
 type Wsp = { id: string; dane: EdytowanyMaterial; zmien: Zmien }
 
@@ -39,7 +40,7 @@ export function Powiazane({ etykieta, wybrane, cele, dodaj, usun, placeholder = 
     const nazwy = React.useMemo(() => new Map(cele.map((c) => [c.id, c])), [cele])
     const wyniki = React.useMemo(() => {
         const s = norm(q).split(/\s+/).filter(Boolean)
-        return s.length && q.trim().length > 1 ? cele.filter((c) => !wybrane.includes(c.id) && s.every((x) => norm(`${c.nazwa} ${c.dopisek ?? ''}`).includes(x))).slice(0, 12) : []
+        return s.length && q.trim().length > 1 ? cele.filter((c) => !wybrane.includes(c.id) && s.every((x) => norm(`${c.nazwa} ${c.dopisek ?? ''} ${c.szukaj ?? ''}`).includes(x))).slice(0, 12) : []
     }, [q, cele, wybrane])
     const wybierz = (c: Cel) => { dodaj(c); ustawQ(''); ustawNr(0) }
     const klawisz = (e: React.KeyboardEvent) => {
