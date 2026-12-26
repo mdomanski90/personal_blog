@@ -1,4 +1,5 @@
 // Linie drzewa mają być rozróżnialne (życzenie właściciela 25.12): osobne tory, przerwy na przecięciach, różne kolory.
+import fs from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { kolory, sciezka, ulozTory, type UlozoneZejscie, type Zejscie } from './drzewo-linie'
@@ -87,5 +88,20 @@ test('linia rodziny jest w jednym kawałku: klamra rodzeństwa, dziecko pod sam�
     for (let k = 1; k <= 40; k++) {
         const { zejscia } = ulozTory(losowe(3 + (k % 9), k).map((q, i) => ({ ...q, pien: i % 4 !== 0 || q.dzieci.length < 2 })))
         for (const u of zejscia) assert.equal(kawalki(O(zejscia, u)), 1, `ziarno ${k}, ${u.f}: ${O(zejscia, u)}`)
+    }
+})
+
+test('plakietki „↑ 3 pok.” i „↓ 5 pok.” nie zasłaniają trzywierszowego nazwiska ani lat (26.12)', () => {
+    const css = fs.readFileSync('app/globals.css', 'utf8'), kod = fs.readFileSync('lib/osoby/drzewo.ts', 'utf8')
+    const regula = (s: string) => css.split('\n').find((w) => w.startsWith(s))!
+    const px = (s: string, w: string) => Number(new RegExp(`[ ;{]${w}: ?([0-9.]+)px`).exec(regula(s))![1])
+    const KH = Number(/\bKH = (\d+)/.exec(kod)![1]), karta = '.drzewo .dr-karta { position'
+    assert.equal(px(karta, 'height'), KH)
+    // 3 wiersze po 12 px i lata 11 px, interlinia 1.2, odstęp 2 px
+    const tekst = 1.2 * (3 * 12 + 11) + 2, wolne = (KH - tekst) / 2, plakietka = px('.drzewo .dr-pl { position', 'height')
+    for (const [r, poza] of [['.drzewo .dr-pl:is(.dr-pl-g', 0.8], ['.drzewo .dr-pl-d {', 0.8]] as const) {
+        const p = Math.abs(Number(/translate\(-50%, -(\d+)%\)/.exec(regula(r))![1])) / 100
+        assert.equal(r.includes('pl-d') ? 1 - p : p, poza)
+        assert.ok(plakietka * (1 - poza) < wolne, `${r}: na karcie ${plakietka * (1 - poza)} px, wolne ${wolne} px`)
     }
 })

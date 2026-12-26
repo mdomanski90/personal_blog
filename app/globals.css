@@ -621,7 +621,7 @@ body {
 .odp .osoba-link.osoba-M { background: var(--osoba-m-tlo); border-color: var(--osoba-m-ramka); }
 .odp .osoba-link:hover { border-color: var(--akcent); color: var(--akcent); }
 .odp .osoba-link:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
-.osoba-ukryta { color: #6b665c; font-style: italic; }
+.osoba-ukryta { color: var(--tekst-etykieta); font-style: italic; }
 .obrzadek { display: inline-block; font-size: 0.82em; padding: 0 6px; border-radius: 5px; color: var(--kolor); box-shadow: inset 0 0 0 1px var(--kolor); white-space: nowrap; }
 .obrzadek-rzymskokatolicki { --kolor: var(--obrzadek-rzymskokatolicki); } .obrzadek-unicki { --kolor: var(--obrzadek-unicki); } .obrzadek-prawoslawny { --kolor: var(--obrzadek-prawoslawny); }
 .obrzadek-ewangelicki { --kolor: var(--obrzadek-ewangelicki); } .obrzadek-mojzeszowy { --kolor: var(--obrzadek-mojzeszowy); }
@@ -635,7 +635,7 @@ body {
 .drzewo .dr-plansza { position: relative; min-width: 100%; zoom: var(--font-scale, 1); font-size: 12px; } /* skala-wyjatek: zoom = --font-scale na .dr-plansza */
 /* P4 (VIEW-06): A−/A+ w pasku = wielkość samego drzewa (--dr-skala) – na karcie osoby i na pełnym ekranie, razem z A± strony */
 .drzewo.dr-w-tabeli .dr-plansza, .drzewo.drzewo-pelne .dr-plansza { zoom: calc(var(--font-scale, 1) * var(--dr-skala, 1)); }
-.drzewo .dr-wiersz { position: absolute; left: 0; right: 0; height: 100px; box-sizing: border-box; border-bottom: 1px solid var(--linia-podzialu); background: #fdfcf9; }
+.drzewo .dr-wiersz { position: absolute; left: 0; right: 0; height: 118px; box-sizing: border-box; border-bottom: 1px solid var(--linia-podzialu); background: #fdfcf9; }
 .drzewo .dr-wiersz:nth-child(odd) { background: #faf8f3; }
 .drzewo .dr-wiersz.dr-ostatni { border-bottom: 0; }
 .drzewo .dr-wiersz.dr-ostatni .dr-pokol { border-bottom: 0; height: 100%; }
@@ -656,10 +656,10 @@ body {
 .drzewo .dr-grupa { list-style: none; margin: 0; padding: 0; }
 .drzewo .dr-grupa > li { display: contents; }
 .drzewo .dr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.drzewo .dr-karta { position: absolute; z-index: 1; width: 124px; height: 60px; box-sizing: border-box; padding: 0 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; border-radius:8px; text-decoration: none !important; color: inherit; line-height: 1.2; overflow: hidden; transition: transform var(--ruch-szybki) var(--ruch-krzywa); }
+.drzewo .dr-karta { position: absolute; z-index: 1; width: 124px; height: 70px; box-sizing: border-box; padding: 0 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; border-radius:8px; text-decoration: none !important; color: inherit; line-height: 1.2; overflow: hidden; transition: transform var(--ruch-szybki) var(--ruch-krzywa); }
 .drzewo .dr-imie { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 /* pełna nazwa po najechaniu i przy przejściu klawiaturą: karta rośnie w dół, nad sąsiadami */
-.drzewo .dr-karta:is(:hover, :focus-visible) { height: auto; min-height: 60px; padding-top: 6px; padding-bottom: 6px; z-index: 6; overflow: visible; box-shadow: 0 2px 8px rgb(0 0 0 / .12); }
+.drzewo .dr-karta:is(:hover, :focus-visible) { height: auto; min-height: 70px; padding-top: 5px; padding-bottom: 5px; z-index: 6; overflow: visible; box-shadow: 0 2px 8px rgb(0 0 0 / .12); }
 .drzewo .dr-karta:is(:hover, :focus-visible) .dr-imie { display: block; -webkit-line-clamp: unset; }
 .drzewo .dr-karta:focus-visible { outline: 2px solid var(--fokus); outline-offset: 5px; }
 .drzewo .dr-lata { color: #6b665c; font-size: 11px; margin-top: 2px; } /* skala-wyjatek: zoom = --font-scale na .dr-plansza */
@@ -2444,6 +2444,9 @@ div.medium-zoom-overlay{transition:opacity max(var(--ruch-wolny), 1ms) var(--ruc
 .drzewo button.dr-pl { min-height: 20px; }
 @media (pointer: coarse) { .drzewo .dr-pl::after { content: ''; position: absolute; inset: -12px -8px; } }
 /* 25.12 (życzenie właściciela): zielone i pogrubione – zachęcają do kliknięcia; pokolenia ↑ ↓ pełną zielenią, rodzeństwo „+2” jaśniej */
+/* plakietka stoi przy krawędzi, prawie cała poza kartą – na karcie najwyżej 4 px, nad imieniem i pod latami (26.12) */
+.drzewo .dr-pl:is(.dr-pl-g, .dr-pl-b) { transform: translate(-50%, -80%); }
+.drzewo .dr-pl-d { transform: translate(-50%, -20%); }
 .drzewo .dr-pl-b { background: var(--ok-tlo); color: var(--ok); }
 .drzewo .dr-pl:hover { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--ok); }
 .drzewo .dr-okienko-rozwin { background: var(--ok-tlo); border-color: var(--ok); color: var(--ok); font-weight: 700; }

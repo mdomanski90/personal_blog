@@ -47,13 +47,13 @@
       "styl": 1
     },
     "app/globals.css": {
-      "hex": 228
-    },
-    "app/parafie/page.tsx": {
-      "styl": 1
+      "hex": 227
     },
     "app/leksykon/page.tsx": {
       "styl": 2
+    },
+    "app/parafie/page.tsx": {
+      "styl": 1
     }
   }
 }
