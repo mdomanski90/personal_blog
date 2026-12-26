@@ -80,6 +80,10 @@ export interface Konto {
     /** sesje wydane wcześniej są nieważne („wyloguj ze wszystkich urządzeń”) */
     sesjeOd?: string
     zablokowano?: string
+    /** kim ta osoba jest w drzewie – na kartach osób widzi pokrewieństwo liczone od siebie (26.12) */
+    osoba?: string
+    /** domowe urządzenie (tablet): logowanie bez końca; działa tylko, gdy konto wyłącznie czyta – czasSesji */
+    bezKonca?: boolean
 }
 export type ZmianaRoli = { nazwa?: string; opis?: string; uprawnienia?: Uprawnienie[] }
 export interface PlikKont { wersja: number; role: Partial<Record<KluczRoli, ZmianaRoli>>; konta: Konto[] }
@@ -125,6 +129,8 @@ export function odczytajPlik(j: unknown): PlikKont {
             ...(zap && /^[a-f0-9]{64}$/.test(String(zap.skrot)) && tekst(zap.do, 40) ? { zaproszenie: { skrot: String(zap.skrot), do: tekst(zap.do, 40) } } : {}),
             ...(tekst(k.sesjeOd, 40) ? { sesjeOd: tekst(k.sesjeOd, 40) } : {}),
             ...(tekst(k.zablokowano, 40) ? { zablokowano: tekst(k.zablokowano, 40) } : {}),
+            ...(tekst(k.osoba, 200) ? { osoba: tekst(k.osoba, 200) } : {}),
+            ...(k.bezKonca === true ? { bezKonca: true } : {}),
         })
     }
     return { wersja: Number.isInteger(o.wersja) && (o.wersja as number) >= 0 ? (o.wersja as number) : 0, role, konta }
@@ -165,6 +171,22 @@ export function uprawnieniaKonta(k: Konto, role: Rola[], jakoAdministrator = fal
     // sam administrator (bez roli na co dzień) poza trybem administratora tylko ogląda panel i czyta „dla bliskich”
     if (maRoleAdministratora(k)) { s.add('panel'); s.add('bliscy') }
     return s
+}
+
+/** Konto, które wyłącznie czyta „dla bliskich” – bez panelu, terenu i roli administratora. Tylko takiemu wolno zalogować się na dłużej. */
+export function tylkoCzyta(k: Konto, role: Rola[]): boolean {
+    const u = uprawnieniaKonta({ ...k, stan: 'aktywny' }, role)
+    return !maRoleAdministratora(k) && u.size === 1 && u.has('bliscy')
+}
+const DOBA_S = 24 * 3600
+/**
+ * Ile sekund ważna jest sesja konta i czy przedłuża się przy używaniu (decyzje właściciela 19.11 i 26.12.2026):
+ * konto z dostępem do panelu albo terenu – 30 dni bez przedłużania; konto, które tylko czyta – 180 dni od ostatniego użycia;
+ * domowe urządzenie – 400 dni od ostatniego użycia (dłuższych ciasteczek przeglądarki nie przyjmują), czyli w praktyce bez końca.
+ */
+export function czasSesji(k: Konto, role: Rola[]): { sekund: number; przedluza: boolean } {
+    if (!tylkoCzyta(k, role)) return { sekund: 30 * DOBA_S, przedluza: false }
+    return { sekund: (k.bezKonca ? 400 : 180) * DOBA_S, przedluza: true }
 }
 
 /** „Tylko ja” w widoczności = osoby z rolą administratora (także gdy pracują w roli na co dzień). */

@@ -82,3 +82,9 @@ test('nagłówek pliku treści: widoczność i miejscowości (.mdoc, .yaml, .jso
     assert.deepEqual(metaPliku('content/posts/zly.mdoc', '---\n: : :\n---\n'), { widocznosc: null, miejsca: [] })
     assert.equal(metaPliku('content/posts/brak.mdoc', null), null)
 })
+
+test('sesja dłuższa niż 30 dni tylko, gdy wywołujący na to pozwoli (wiek ocenia konto – czasSesji)', () => {
+    const c = ciasteczkoSesji(S, { id: 'k', wydano: t })
+    assert.equal(odczytajSesje(S, c, T + 31 * 864e5), null)
+    assert.ok(odczytajSesje(S, c, T + 31 * 864e5, Infinity))
+})

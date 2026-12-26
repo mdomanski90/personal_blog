@@ -2562,6 +2562,8 @@ html[data-ekran] .drzewo .dr-okienko{padding-left:172px}
 html[data-ekran] .plan-aplet--pelny .plan-aplet-panel{padding-bottom:84px}
 /* krótszy nagłówek – sama nazwa serwisu, bez emblematu, podtytułów i opisu przeglądarki: drzewo widać od razu */
 html[data-ekran] :is(.naglowek-emblemat,.naglowek-emblemat+div>p,.przegladarka-opis,.okruszki){display:none}
+/* tablet na ścianie: przypadkowe „wyloguj” wymagałoby nowego linku; wylogowanie zostaje w „moje konto” i w panelu */
+html[data-ekran] header form[action="/api/wyloguj"]{display:none}
 html[data-ekran] .odp{padding-top:14px}
 html[data-ekran] .menu-zakladki{margin-top:10px}
 html[data-ekran] .strona-tresc.uklad-przegladarka>.przegladarka-aplet{margin-top:10px}

@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { wczytajKregi } from '@/lib/kregi'
 import { maRoleAdministratora, opisMozesz, maTeren } from '@/lib/konta/model'
+import { stanOsob } from '@/lib/osoby/dane'
+import { nazwaOsoby } from '@/lib/osoby/model'
 import { urzadzenia } from '@/lib/konta/pocket-id'
 import { konfiguracjaKont, rolaTeraz, zalogowanyTeraz } from '@/lib/konta/straz'
 import Komunikat from '../components/Komunikat'
@@ -21,6 +23,7 @@ export default async function MojeKonto({ searchParams }: { searchParams: Promis
     const sp = await searchParams
     const k = konfiguracjaKont()!
     const [kregi, urz] = await Promise.all([wczytajKregi(), urzadzenia(k, z.konto.id).catch(() => null)])
+    const osoba = z.konto.osoba ? (await stanOsob()).drzewo.osoby.get(z.konto.osoba) : undefined
     const zakres = [...z.konto.zakres.kregi.map((id) => kregi.kregi.find((x) => x.id === id)?.nazwa ?? `krąg ${id}`), ...z.konto.zakres.miejsca]
     return (
         <Strona>
@@ -32,6 +35,7 @@ export default async function MojeKonto({ searchParams }: { searchParams: Promis
                 <W e="imię">{z.konto.imie}</W>
                 <W e="rola">{rolaTeraz(z)}{maRoleAdministratora(z.konto) && !z.administrator ? ' · administrator na żądanie (w panelu, menu pod imieniem)' : ''}</W>
                 <W e="możesz">{opisMozesz(z.uprawnienia)}</W>
+                {osoba && <W e="w drzewie">{nazwaOsoby(osoba)} – na kartach osób widzisz pokrewieństwo liczone od tej osoby</W>}
                 <W e="zakres">{zakres.length ? zakres.join(', ') : 'wszystkie miejscowości'}</W>
                 <Czesc tytul="urządzenia" />
                 <W e="klucze dostępu">{urz === null ? 'nie udało się teraz odczytać listy' : urz.length ? urz.map((u) => `${u.nazwa} (od ${dzien(u.od)})`).join(' · ') : 'żadne urządzenie nie jest jeszcze połączone'}</W>

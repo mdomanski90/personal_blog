@@ -1,7 +1,7 @@
 import { zmienKonta, wczytajKonta } from '@/lib/konta/dane'
-import { maRoleAdministratora } from '@/lib/konta/model'
+import { czasSesji, definicjeRol, maRoleAdministratora } from '@/lib/konta/model'
 import { odbierzLogowanie, type Przejscie } from '@/lib/konta/oidc'
-import { ADMINISTRATOR_S, CIASTECZKO_KONTA, CIASTECZKO_LOGOWANIA, SESJA_S, SWIEZOSC_KLUCZA_S, ciasteczkoSesji, naglowekCiasteczka, odczytajPodpisane, zNaglowka } from '@/lib/konta/sesja'
+import { ADMINISTRATOR_S, CIASTECZKO_KONTA, CIASTECZKO_LOGOWANIA, SWIEZOSC_KLUCZA_S, ciasteczkoSesji, naglowekCiasteczka, odczytajPodpisane, zNaglowka } from '@/lib/konta/sesja'
 import { konfiguracjaKont } from '@/lib/konta/straz'
 import { adresPowrotu, CIASTECZKO_UI } from '@/lib/sesja'
 
@@ -26,7 +26,7 @@ export async function GET(req: Request) {
     let kto
     try { kto = await odbierzLogowanie(k, new URL(req.url).search.slice(1), p) }
     catch (e) { console.error(`[konta] logowanie nieudane: ${(e as Error).message}`); return blad('przerwane') }
-    const konto = wczytajKonta().konta.find((x) => x.id === kto.sub)
+    const plikPrzed = wczytajKonta(), konto = plikPrzed.konta.find((x) => x.id === kto.sub)
     if (!konto) return blad('brak-konta')
     if (konto.stan === 'zablokowany') return blad('zablokowane')
     const teraz = Math.floor(Date.now() / 1000)
@@ -40,8 +40,9 @@ export async function GET(req: Request) {
             return plik
         })
     } catch (e) { console.error(`[konta] nie zapisano czasu logowania: ${(e as Error).message}`); if (konto.stan !== 'aktywny') return blad('zapis') }
+    const waznosc = czasSesji(konto, definicjeRol(plikPrzed)).sekund
     return idz(p.administrator && !adminDo ? `${wroc}${wroc.includes('?') ? '&' : '?'}rola=bez-zmiany` : wroc, [
-        naglowekCiasteczka(CIASTECZKO_KONTA, ciasteczkoSesji(k.sekret, { id: konto.id, wydano: teraz, adminDo }), SESJA_S),
-        naglowekCiasteczka(CIASTECZKO_UI, '1', SESJA_S, { httpOnly: false }),
+        naglowekCiasteczka(CIASTECZKO_KONTA, ciasteczkoSesji(k.sekret, { id: konto.id, wydano: teraz, adminDo }), waznosc),
+        naglowekCiasteczka(CIASTECZKO_UI, '1', waznosc, { httpOnly: false }),
     ])
 }
