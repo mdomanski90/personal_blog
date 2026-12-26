@@ -288,7 +288,11 @@ export default function KalendarzRocznic() {
                 {bladPodgladu && <p className="pn-ostrz" role="alert">{bladPodgladu}</p>}
                 {podglad ? <>
                     <Liczby p={podglad} />
-                    <p className="pn-maly">W zakresie: {forma(podglad.zakres.osob, ['osoba', 'osoby', 'osób'])}, w tym żyjący niezaznaczeni: {podglad.zakres.zyjacyNiezaznaczeni} – tych kalendarz nie pokaże.</p>
+                    {podglad.zyjacyWZakresie.length > 0 && <details className="kr-zaznaczeni">
+                        <summary>Wybór zmarłych obejmuje też {forma(podglad.zyjacyWZakresie.length, ['osobę', 'osoby', 'osób'])} uznane za żyjące – kto to i dlaczego nie mają kartek</summary>
+                        <p className="pn-maly">W drzewie nie mają zapisu zgonu, a według dat mogą jeszcze żyć (albo są oznaczone jako żyjące). Jeśli ktoś żyje i chcesz mieć jego urodziny, zaznacz go w części „żyjący”. Jeśli nie żyje, uzupełnij to na jego karcie w drzewie – wtedy trafi do zmarłych sam.</p>
+                        <ul className="kr-nazwiska">{podglad.zyjacyWZakresie.map((id) => <li key={id}>{osoby.get(id)?.nazwa ?? id} <span className="pn-maly">{[miejsca.get(id)?.opis, osoby.get(id)?.lata].filter(Boolean).join(' · ')}</span></li>)}</ul>
+                    </details>}
                     <Przeglad p={podglad} x={szkic} zmien={({ wylaczone, pominiete }) => zmien({ wylaczone, pominiete })} odKogo={szkic.osoba ? osoby.get(szkic.osoba)?.nazwa ?? null : null} />
                 </> : !bladPodgladu && <p className="pn-szary">liczę…</p>}
             </section>

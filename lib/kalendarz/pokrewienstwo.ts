@@ -20,6 +20,12 @@ export type MiejsceZOpisem = Miejsce & { opis: string }
 const forma = (plec: Osoba['plec'] | undefined, m: string, k: string): string | null => (plec === 'M' ? m : plec === 'K' ? k : null)
 const pra = (n: number) => 'pra'.repeat(Math.max(0, n))
 
+/**
+ * Dalekie pokolenia do czytania: „praprapraprababcia” → „4×prababcia” (życzenie właściciela 26.12). Liczba = ile razy „pra”, od trzech;
+ * „prababcia” i „praprababcia” zostają słowami. Tylko na ekranie (panel, karta osoby) – pole „pokrewienstwo” w pliku kalendarza ma pełne słowo.
+ */
+export const skrocPra = (opis: string): string => opis.replace(/(?<!\p{L})(?:pra){3,}(?=dziad|bab|wnu)/gu, (p) => `${p.length / 3}×pra`)
+
 const DOPELNIACZE: Record<string, string> = {
     ojciec: 'ojca', matka: 'matki', dziadek: 'dziadka', babcia: 'babci', syn: 'syna', córka: 'córki', wnuk: 'wnuka', wnuczka: 'wnuczki', brat: 'brata', siostra: 'siostry',
     bratanek: 'bratanka', bratanica: 'bratanicy', siostrzeniec: 'siostrzeńca', siostrzenica: 'siostrzenicy', stryj: 'stryja', wuj: 'wuja', ciotka: 'ciotki', kuzyn: 'kuzyna', kuzynka: 'kuzynki',
@@ -170,5 +176,5 @@ export const opisPokrewienstwa = (d: Drzewko, ja: string, id: string): string | 
 /** Miejsce w kręgach i opis wszystkich bliskich osoby `ja`. */
 export function miejscaWKregach(d: Drzewko, ja: string): Map<string, MiejsceZOpisem> {
     const p = pokrewienstwa(d, ja)
-    return new Map([...p, ...rodzinaMalzonka(d, ja, p)].map(([id, x]): [string, MiejsceZOpisem] => [id, { ...x.krag, opis: x.opis }]))
+    return new Map([...p, ...rodzinaMalzonka(d, ja, p)].map(([id, x]): [string, MiejsceZOpisem] => [id, { ...x.krag, opis: skrocPra(x.opis) }]))
 }
