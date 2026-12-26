@@ -1809,7 +1809,8 @@ img.miniatura-planu{object-fit:contain!important;background:var(--pl-papier)}
   /* karta bez obrazu (spis od tytułu): na wąskim ekranie spis pod nagłówkiem, nie nad tytułem (porównanie z planszami 18.11) */
   .karta-odcinek-od-gory{display:flex;flex-direction:column;gap:var(--odstep-sekcji)}
   .karta-odcinek-od-gory>.karta-kolumna{display:contents}
-  .karta-odcinek-od-gory>.karta-kolumna>*{order:2}
+  /* min-width: szerokie drzewo przewija się w swoim oknie, nie rozpycha karty (tablet pionowo, 26.12) */
+  .karta-odcinek-od-gory>.karta-kolumna>*{order:2;min-width:0;max-width:100%}
   .karta-odcinek-od-gory>.karta-kolumna>.karta-naglowek{order:0}
   .karta-odcinek-od-gory>.karta-bok{order:1}
 }
@@ -2555,3 +2556,16 @@ div.medium-zoom-overlay{transition:opacity max(var(--ruch-wolny), 1ms) var(--ruc
 /* 26.12: „Wróć” na domowym tablecie (?ekran=1, app/components/TrybEkranu.tsx) – stale w lewym dolnym rogu, ↑ jest po prawej */
 .k-btn.ekran-wroc{position:fixed;left:max(24px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));z-index:100;box-shadow:0 2px 10px rgb(0 0 0/.28)}
 @media print{.ekran-wroc{display:none}}
+/* tryb ekranu: „Wróć” także nad drzewem, mapą i skanem na pełnym ekranie; okienko i panel zostawiają mu miejsce */
+html[data-ekran] .k-btn.ekran-wroc{z-index:140}
+html[data-ekran] .drzewo .dr-okienko{padding-left:172px}
+html[data-ekran] .plan-aplet--pelny .plan-aplet-panel{padding-bottom:84px}
+/* krótszy nagłówek – sama nazwa serwisu, bez emblematu, podtytułów i opisu przeglądarki: drzewo widać od razu */
+html[data-ekran] :is(.naglowek-emblemat,.naglowek-emblemat+div>p,.przegladarka-opis,.okruszki){display:none}
+html[data-ekran] .odp{padding-top:14px}
+html[data-ekran] .menu-zakladki{margin-top:10px}
+html[data-ekran] .strona-tresc.uklad-przegladarka>.przegladarka-aplet{margin-top:10px}
+/* tablet: trójkąt podmenu ma 44 px, więc nazwa działu dostaje na niego miejsce, a zakładki mogą zająć dwa rzędy */
+@media (pointer:coarse) and (min-width:641px){.menu-zakladki{flex-wrap:wrap}.menu-zakladki .menu-rozwij{right:0}.odp .menu-zakladki .menu-grupa:has(.menu-rozwij)>.zakladka{padding-right:42px}}
+/* dwa palce przybliżają drzewo, nie stronę (app/components/szczypanie.ts); jeden – przewija */
+.drzewo:is(.dr-w-tabeli,.drzewo-pelne) .dr-przewijanie,.drzewo-aplet .dr-przewijanie{touch-action:pan-x pan-y}

@@ -22,5 +22,5 @@ test('krok przycisków ×1,25; Shift + kółko – przesunięcie w bok; podpowie
     assert.equal(KROK_PRZYCISKU, 1.25)
     assert.equal(przesuniecieKolka(0, 30), 30)
     assert.equal(przesuniecieKolka(12, 30), 12)
-    assert.match(wskazowkaPrzyblizenia('kliknij – karta'), /^kliknij – karta · przeciągnij – przesuń · kółko – przybliż · Shift \+ kółko – w bok$/)
+    assert.match(wskazowkaPrzyblizenia('kliknij – karta'), /^kliknij – karta · przeciągnij – przesuń · kółko albo dwa palce – przybliż · Shift \+ kółko – w bok$/)
 })

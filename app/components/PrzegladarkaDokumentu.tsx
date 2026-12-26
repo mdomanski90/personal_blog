@@ -8,6 +8,7 @@
 // bez listy objaśnień i miniatur pod skanem (są w panelu obok); zmiana strony i wybrane objaśnienie zgłaszane na zewnątrz.
 
 import * as React from 'react'
+import { pelnyEkran } from '@/lib/ekran'
 import type OpenSeadragon from 'openseadragon'
 import { calaStrona, type ObjasnienieWidoku } from '@/lib/objasnienia-widok'
 import ObjasnieniaSkanu, { ListaObjasnien, TekstZrodla, type ApiWarstwy, type ObjasnienieNaStronie, type TrybObjasnien } from './ObjasnieniaSkanu'
@@ -122,7 +123,7 @@ export default function PrzegladarkaDokumentu({ strony, objasnienia = [], tytul,
 
     const otworz = React.useCallback(() => {
         ustawPelny(true)
-        ramka.current?.requestFullscreen?.().catch(() => {})
+        pelnyEkran(ramka.current)
     }, [])
     const zamknij = React.useCallback(() => {
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
@@ -232,7 +233,7 @@ export default function PrzegladarkaDokumentu({ strony, objasnienia = [], tytul,
     }, [pelny, zamknij])
 
     React.useEffect(() => {
-        if (pelnyNaStart) ramka.current?.requestFullscreen?.().catch(() => {})
+        if (pelnyNaStart) pelnyEkran(ramka.current)
     }, [pelnyNaStart])
 
     // objaśnienie wybrane w panelu obok: podświetlenie i przybliżenie na skanie

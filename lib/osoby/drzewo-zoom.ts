@@ -19,6 +19,9 @@ export function skalaZKolka(s: number, deltaY: number, deltaMode = 0, szczypanie
     return ogranicz(s * czynnikKolka(deltaY, deltaMode, szczypanie))
 }
 
+/** Skala przy szczypaniu: rośnie razem z odległością między palcami (d0 – na początku gestu). */
+export const skalaSzczypania = (s0: number, d0: number, d: number): number => ogranicz(d0 > 0 ? (s0 * d) / d0 : s0)
+
 /** Skala, przy której cała plansza mieści się w oknie drzewa (⤢). */
 export function dopasowana(oknoSzer: number, oknoWys: number, planszaSzer: number, planszaWys: number): number {
     if (planszaSzer <= 0 || planszaWys <= 0) return SKALA_START

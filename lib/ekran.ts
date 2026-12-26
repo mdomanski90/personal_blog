@@ -12,6 +12,11 @@ export type StanHistorii = PoczatekWizyty
 
 export const jestEkran = (zapytanie: string) => new URLSearchParams(zapytanie).get(PARAMETR_EKRANU) === '1'
 
+/** Tryb ekranu na tej stronie – atrybut ustawia skrypt w app/layout.tsx przed malowaniem strony. */
+export const trybEkranu = () => typeof document !== 'undefined' && document.documentElement.dataset.ekran === '1'
+/** Pełny ekran przeglądarki pokazuje tylko wskazany element, więc „Wróć” by znikło. Na domowym tablecie wystarcza nakładka na całą stronę. */
+export function pelnyEkran(el: HTMLElement | null | undefined) { if (!trybEkranu()) el?.requestFullscreen?.().catch(() => {}) }
+
 export function odczytajPoczatek(t: string | null): PoczatekWizyty | null {
     try {
         const j = JSON.parse(t ?? 'null') as PoczatekWizyty | null

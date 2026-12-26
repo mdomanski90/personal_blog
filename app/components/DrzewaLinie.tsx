@@ -12,6 +12,8 @@
 //  - strzałki: rodzice, dzieci, rodzeństwo i małżonek (VIEW-06, lib/osoby/drzewo-nawigacja.ts), Tab wchodzi na drzewo jednym przystankiem.
 
 import * as React from 'react'
+import { pelnyEkran } from '@/lib/ekran'
+import { nasluchujSzczypania } from './szczypanie'
 import { przewinO, przywrocFokus } from '@/lib/ruch'
 import { odmiana } from '@/lib/tekst'
 import { DOMYSLNE_NAPRZOD, DOMYSLNE_WSTECZ, krokPokolen, type ParametryDrzewa } from '@/lib/osoby/drzewo-adres'
@@ -27,6 +29,8 @@ export interface OpcjeObslugiDrzewa {
     zmien?: (p: ParametryDrzewa) => void
     /** PK: otwarcie karty osoby z drzewa z przejściem strony (bez – zwykłe przejście odnośnika) */
     otworz?: (href: string) => void
+    /** całe drzewo ma własne przybliżanie (−, +, kółko, dwa palce) */
+    wlasnaSkala?: boolean
 }
 
 /** Po zmianie adresu drzewo na karcie powstaje od nowa – fokus wraca na ten sam przycisk paska. */
@@ -168,7 +172,7 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
             const otwarta = fig.classList.toggle('dr-lista-otwarta')
             lista.setAttribute('aria-expanded', String(otwarta))
         })
-        podpis.append('„↓ 3 pok.” – tyle pokoleń można jeszcze rozwinąć, „+2” – rodzeństwo · najedź na osobę albo linię, żeby zobaczyć, dokąd prowadzi · osoba w środku · Tab – na drzewo · strzałki – rodzice, dzieci, rodzeństwo · Enter – karta osoby · ', lista)
+        podpis.append('„↓ 3 pok.” – tyle pokoleń można jeszcze rozwinąć, „+2” – rodzeństwo · najedź na osobę albo linię, żeby zobaczyć, dokąd prowadzi · dwa palce – przybliż · osoba w środku · Tab – na drzewo · strzałki – rodzice, dzieci, rodzeństwo · Enter – karta osoby · ', lista)
         przew.after(podpis)
     }
 
@@ -219,22 +223,33 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
     // wielkość samego drzewa (A−/A+ w pasku; A± strony działa niezależnie); na karcie i na pełnym ekranie
     let skala = 1
     try { const z = Number(localStorage.getItem(KLUCZ_SKALI)); if (SKALE.includes(z)) skala = z } catch { /* bez pamięci */ }
+    /** wielkość z przycisków; przybliżenie palcami jest chwilowe – po zamknięciu pełnego ekranu wraca ta */
+    let wybranaSkala = skala
+    const pokazSkale = () => {
+        skalaTxt.textContent = `wielkość drzewa ${Math.round(skala * 100)}%`
+        mniej.disabled = skala <= SKALE[0]
+        wiecej.disabled = skala >= SKALE[SKALE.length - 1]
+    }
     const ustawSkale = (s: number, zapisz = true) => {
-        skala = s
+        skala = wybranaSkala = s
         fig.style.setProperty('--dr-skala', String(s))
-        skalaTxt.textContent = `wielkość drzewa ${Math.round(s * 100)}%`
-        mniej.disabled = s <= SKALE[0]
-        wiecej.disabled = s >= SKALE[SKALE.length - 1]
+        pokazSkale()
         if (zapisz) { try { localStorage.setItem(KLUCZ_SKALI, String(s)) } catch { /* bez pamięci */ } }
         if (wTabeli || fig.classList.contains('drzewo-pelne')) requestAnimationFrame(() => wysrodkuj(przew, true))
     }
     const krokSkali = (d: number) => {
-        const i = SKALE.findIndex((x) => x >= skala - 0.001)
-        ustawSkale(SKALE[Math.max(0, Math.min(SKALE.length - 1, (i < 0 ? 4 : i) + d))])
+        // po szczypaniu skala bywa między krokami – przycisk przechodzi do najbliższego kroku w swoją stronę
+        ustawSkale(d > 0 ? SKALE.find((x) => x > skala + 0.001) ?? SKALE[SKALE.length - 1] : [...SKALE].reverse().find((x) => x < skala - 0.001) ?? SKALE[0])
     }
     ustawSkale(skala, false)
     mniej.addEventListener('click', () => krokSkali(-1))
     wiecej.addEventListener('click', () => krokSkali(1))
+    const bezSzczypania = opcje.wlasnaSkala ? () => {} : nasluchujSzczypania(przew, {
+        czynne: () => wTabeli || fig.classList.contains('drzewo-pelne'),
+        skala: () => skala,
+        ustaw: (s) => { skala = s; fig.style.setProperty('--dr-skala', String(s)) },
+        koniec: pokazSkale,
+    })
 
     // 5A (scena 4, zasada 5.3): pełny ekran wchodzi wygaszeniem (globals.css), po zamknięciu fokus wraca na przycisk,
     // którym go otwarto
@@ -249,6 +264,7 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
         document.body.style.overflow = ''
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
         przywrocPoczatek()
+        if (skala !== wybranaSkala) ustawSkale(wybranaSkala, false)
         requestAnimationFrame(() => { wysrodkuj(przew); przywrocFokus(otwierajacy); otwierajacy = null })
     }
     const otworz = () => {
@@ -259,7 +275,7 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
         glowny.textContent = 'zamknij ✕'
         if (miejscePelnego) pasek.append(glowny)
         document.body.style.overflow = 'hidden'
-        fig.requestFullscreen?.().catch(() => {})
+        pelnyEkran(fig)
         // 25.12: kolumna nazw pokoleń zwinięta przed wyśrodkowaniem – na telefonie zwężała się po nim i osoba uciekała pod kolumnę
         requestAnimationFrame(() => { zwinPokolenia(); wysrodkuj(przew); glowny.focus() })
     }
@@ -588,6 +604,7 @@ export function przygotuj(fig: HTMLElement, opcje: OpcjeObslugiDrzewa = {}): () 
     document.fonts?.ready.then(() => wysrodkuj(przew)).catch(() => {})
     return () => {
         obserwator?.disconnect()
+        bezSzczypania()
         fig.classList.remove('dr-pokolenia-waskie')
         document.removeEventListener('keydown', klawisz)
         document.removeEventListener('fullscreenchange', zmianaFs)
